@@ -53,16 +53,18 @@ class Employee(models.Model):
     password = models.CharField(max_length=128)
     # 役職（未設定も可）
     role = models.ForeignKey(Role, on_delete=models.PROTECT, null=True, blank=True)
+    # 背景画像のファイル名（static/django_book_store/img/ に置く。空欄なら背景なし）
+    background_image = models.CharField(max_length=100, blank=True)
     # 削除フラグ
     is_deleted = models.BooleanField(default=False)
 
-    # パスワードをハッシュ化してセットする
+    # パスワードをセットする（今は平文で保存。ハッシュ化するときは hashers.make_password(raw_password) にする）
     def set_password(self, raw_password):
-        self.password = hashers.make_password(raw_password)
+        self.password = raw_password
 
-    # 入力されたパスワードが正しいか
+    # 入力されたパスワードが正しいか（ハッシュ化するときは hashers.check_password(raw_password, self.password) にする）
     def check_password(self, raw_password):
-        return hashers.check_password(raw_password, self.password)
+        return self.password == raw_password
 
     # この従業員が、指定した権限を持っているか
     def has_permission(self, code):
