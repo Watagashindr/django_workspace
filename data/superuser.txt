@@ -1,0 +1,3 @@
+userID  admin
+mall    admin@admin.com
+pass    admin

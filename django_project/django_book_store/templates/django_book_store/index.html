@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{title}}
+{% endblock %}
+
+{% block content %}
+        <h1>{{UserName}}さんようこそ</h1>
+        <p>{{massage|safe}}</p>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{title}}
+{% endblock %}
+
+{% block content %}
+        <h1>{{UserName}}さんようこそ</h1>
+        <p>{{massage|safe}}</p>
+        <img src="https://i.scdn.co/image/ab67616d0000b27347d8a992964dcf7fe8cc7947">
+{% endblock %}

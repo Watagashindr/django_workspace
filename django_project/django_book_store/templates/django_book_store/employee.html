@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{title}}
+{% endblock %}
+
+{% block content %}
+        <table>
+            <tr>
+                <th>ログインID:{{id}}</th>
+                <th>従業員名  :{{UserName}}</th>
+                <tr></tr>
+            </tr>
+        </table>
+
+        <table>
+                <form action="{% url 'employeeList' %}" method="post">
+                        {%csrf_token%}
+                        {{search}}
+                        <button type="submit" name="search">検索</button>
+                        <button type="button" onclick="this.form.search.value=''; this.form.requestSubmit();">リセット</button>
+                </form>
+        </table>
+
+        <table>
+            <tr>
+                <th><a href="{% url 'employeeCreate'%}">従業員新規登録</a></th>
+            </tr>
+        </table>
+
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>従業員名</th>
+                <th>詳細&編集</th>
+
+                <tr></tr>
+            </tr>
+            {% for employee in listdata %}
+            <tr>
+                <td>{{employee.employee_no}}</td>
+                <td>{{employee.employee_name}}</td>
+                <td><a href="{% url 'employeeDetails' employee.id%}">⇒⇒⇒</a></td>
+            </tr>
+            {% endfor %}
+        </table>
+        
+{% endblock %}
+
+
+

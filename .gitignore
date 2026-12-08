@@ -1,0 +1,38 @@
+# ===== Python の実行時に生成されるもの =====
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ===== 仮想環境 =====
+venv/
+.venv/
+env/
+ENV/
+
+# ===== Django =====
+# 開発用DB（中身は各自の環境で作り直せる）
+db.sqlite3
+db.sqlite3-journal
+*.log
+# collectstatic の出力先・アップロードファイル（使っている場合）
+staticfiles/
+media/
+
+# ===== 秘密情報 =====
+.env
+.env.*
+!.env.example
+
+# ===== エディタ / IDE =====
+.vscode/
+.idea/
+*.swp
+
+# ===== OS が勝手に作るファイル =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== data フォルダ =====
+# DBのデータ本体や大きな生成物なら、下の行の # を外して除外する
+# data/

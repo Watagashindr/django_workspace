@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{title}}
+{% endblock %}
+
+{% block content %}
+        <p>{{msg}}</p>
+        <!-- 作成テーブル -->
+        <table>
+                <form action="{{ form_action }}" method="post">
+                {% csrf_token %}
+                {{ data.as_table }}
+                <input type="submit" value="click">
+                </form>
+        
+        </table>
+{% endblock %}
