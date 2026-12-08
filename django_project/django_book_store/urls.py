@@ -1,40 +1,58 @@
-from django.contrib.auth.views import LoginView
-
 from django.urls import path
 
-from .views.login import login,logout
-from .views.index import index,core
-from .views.employee import employeeList,employeeCreate,employeeDetails
-from .views.order import orderReceipt,orderEdit,orderCreate
-from .views.orderDetails import orderDetails,orderDetailsEdit,orderDetailsCreate
-from .views.BookStore import BSManagement,BSManagementCreate,BSManagementDetails
-
-
-
+from .views import (
+    employee, home, login, menu, order, order_detail,
+    order_entry, product, role, stock, store, summary,
+)
 
 urlpatterns = [
-    path('', login, name='login'),
-    path('logout/',logout, name='logout'),
-    path('index/', index, name='index'),
+    # 共通
+    path('', login.login, name='login'),
+    path('logout/', login.logout, name='logout'),
+    path('home/', home.home, name='home'),
+    path('menu/', menu.menu, name='menu'),
 
-    path('employeeList/',employeeList, name='employeeList'),
-    path('employeeCreate/',employeeCreate, name='employeeCreate'),
-    path('employeeDetails/<int:num>/',employeeDetails, name='employeeDetails'),
+    # 受注（業務用）
+    path('order/entry/', order_entry.order_entry, name='order_entry'),
+    path('order/entry/<str:order_no>/', order_entry.order_workspace, name='order_workspace'),
 
-    path('orderReceipt/',orderReceipt, name='orderReceipt'),
-    path('orderEdit/<int:num>/',orderEdit, name='orderEdit'),
-    path('orderCreate/',orderCreate, name='orderCreate'),
+    # 受注（設定）
+    path('order/', order.order_list, name='order_list'),
+    path('order/create/', order.order_create, name='order_create'),
+    path('order/<str:order_no>/', order.order_edit, name='order_edit'),
+    path('order/<str:order_no>/details/', order_detail.order_detail_list, name='order_detail_list'),
+    path('order/<str:order_no>/details/create/', order_detail.order_detail_create, name='order_detail_create'),
+    path('order/<str:order_no>/details/<int:pk>/', order_detail.order_detail_edit, name='order_detail_edit'),
 
-    path('orderDetails/<str:Order_num>/',orderDetails,name='orderDetails'),
-    path('orderDetails/<str:Order_num>/<int:num>/',orderDetailsEdit,name='orderDetailsEdit'),
-    path('orderDetails/<str:Order_num>/create/',orderDetailsCreate,name='orderDetailsCreate'),
+    # 書店
+    path('store/', store.store_list, name='store_list'),
+    path('store/search/', store.store_search, name='store_search'),
+    path('store/create/', store.store_create, name='store_create'),
+    path('store/<str:code>/', store.store_edit, name='store_edit'),
 
+    # 商品書籍
+    path('product/', product.product_list, name='product_list'),
+    path('product/create/', product.product_create, name='product_create'),
+    path('product/<str:code>/', product.product_edit, name='product_edit'),
 
-    path('BSManagement/',BSManagement, name='BSManagement'),
-    path('BSManagementCreate/',BSManagementCreate, name='BSManagementCreate'),
-    path('BSManagementDetails/<int:num>/',BSManagementDetails, name='BSManagementDetails'),
+    # 在庫
+    path('stock/', stock.stock_history, name='stock_history'),
+    path('stock/receive/', stock.stock_receive, name='stock_receive'),
+    path('stock/return/', stock.stock_return, name='stock_return'),
+    path('stock/adjust/', stock.stock_adjust, name='stock_adjust'),
 
-    path('core/',core,name='core'),
+    # 集計
+    path('summary/monthly/', summary.summary_monthly, name='summary_monthly'),
+    path('summary/yearly/', summary.summary_yearly, name='summary_yearly'),
+    path('summary/product/', summary.summary_product, name='summary_product'),
 
-    path('test/',core, name='test'),
+    # 従業員
+    path('employee/', employee.employee_list, name='employee_list'),
+    path('employee/create/', employee.employee_create, name='employee_create'),
+    path('employee/<str:employee_no>/', employee.employee_edit, name='employee_edit'),
+
+    # 役職・権限
+    path('role/', role.role_list, name='role_list'),
+    path('role/create/', role.role_create, name='role_create'),
+    path('role/<int:pk>/', role.role_edit, name='role_edit'),
 ]

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <form method="get">
+        {{ search.search }}
+        <select name="status">
+            <option value="">すべての状態</option>
+            {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">検索</button>
+    </form>
+
+    <p><a href="{% url 'order_create' %}">受注登録</a></p>
+
+    <table>
+        <tr>
+            <th>受注番号</th>
+            <th>書店</th>
+            <th>担当</th>
+            <th>受注日</th>
+            <th>出荷予定日</th>
+            <th>納入日</th>
+            <th>明細件数</th>
+            <th>合計金額</th>
+            <th>状態</th>
+            <th></th>
+        </tr>
+        {% for order in orders %}
+        <tr>
+            <td>{{ order.order_no }}</td>
+            <td>{{ order.store.code }} {{ order.store.name }}</td>
+            <td>{{ order.employee.name }}</td>
+            <td>{{ order.order_date|date:"Y-m-d" }}</td>
+            <td>{{ order.ship_date|date:"Y-m-d" }}</td>
+            <td>{{ order.delivery_date|date:"Y-m-d" }}</td>
+            <td>{{ order.detail_count }}</td>
+            <td>{{ order.total_amount }}円</td>
+            <td>{{ order.get_status_display }}</td>
+            <td>
+                <a href="{% url 'order_edit' order.order_no %}">詳細</a>
+                <a href="{% url 'order_detail_list' order.order_no %}">明細</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10">該当する受注はありません。</td></tr>
+        {% endfor %}
+    </table>
+{% endblock %}

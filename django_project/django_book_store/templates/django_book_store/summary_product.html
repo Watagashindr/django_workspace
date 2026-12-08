@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <form method="get">
+        <table>
+            {{ form.as_table }}
+        </table>
+        <button type="submit">集計</button>
+    </form>
+
+    {% if store %}
+    <p>書店名：{{ store.name }}{% if store.is_deleted %}（削除済み）{% endif %}</p>
+    <table>
+        <tr>
+            <th>商品書籍コード</th>
+            <th>商品書籍名</th>
+            <th>合計数量</th>
+            <th>単価(税込)</th>
+            <th>商品書籍別合計金額(税込)</th>
+        </tr>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.product__code }}</td>
+            <td>{{ row.product__name }}</td>
+            <td>{{ row.total_quantity }}</td>
+            <td>{{ row.product__price }}円</td>
+            <td>{{ row.total_amount }}円</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">該当する受注はありません。</td></tr>
+        {% endfor %}
+        <tr>
+            <th colspan="4">総計</th>
+            <th>{{ grand_total }}円</th>
+        </tr>
+    </table>
+    {% endif %}
+{% endblock %}

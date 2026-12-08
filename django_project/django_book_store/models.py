@@ -1,64 +1,240 @@
+from datetime import date
+
+from django.contrib.auth import hashers
+from django.core.validators import MinValueValidator
 from django.db import models
-from django.core.validators import MaxValueValidator
+from django.db.models import Q
 
-#従業員テーブル
+
+# ============================================================
+# 権限・役職・従業員
+# ============================================================
+
+# 権限（例：code="employee_manage", name="従業員管理"）
+class Permission(models.Model):
+    # 権限コード（プログラムの中で使う名前。重複不可）
+    code = models.CharField(max_length=50, unique=True)
+    # 権限名（画面に表示する名前）
+    name = models.CharField(max_length=50)
+
+    def __str__(self):
+        return self.name
+
+
+# 役職（例：管理者、一般）
+class Role(models.Model):
+    # 役職名
+    name = models.CharField(max_length=32)
+    # この役職が持つ権限（複数持てる）
+    permissions = models.ManyToManyField(Permission, blank=True)
+    # 削除フラグ
+    is_deleted = models.BooleanField(default=False)
+
+    # 背景画像のファイル名（static/django_book_store/img/ に置く。空欄なら背景なし）
+    background_image = models.CharField(max_length=100, blank=True)
+    
+
+    # この役職が、指定した権限を持っているか
+    def has_permission(self, code):
+        return self.permissions.filter(code=code).exists()
+
+    def __str__(self):
+        return self.name
+
+    
+
+# 従業員
 class Employee(models.Model):
-    employee_no     = models.CharField(max_length = 10, unique=True)
-    employee_name   = models.CharField(max_length = 100 )
-    password        = models.CharField(max_length = 100)
+    # 従業員番号（例：R20001）
+    employee_no = models.CharField(max_length=6, unique=True)
+    # 従業員名
+    name = models.CharField(max_length=32)
+    # パスワード（ハッシュ化して保存するので長めに取る。入力は6桁まで）
+    password = models.CharField(max_length=128)
+    # 役職（未設定も可）
+    role = models.ForeignKey(Role, on_delete=models.PROTECT, null=True, blank=True)
+    # 削除フラグ
+    is_deleted = models.BooleanField(default=False)
+
+    # パスワードをハッシュ化してセットする
+    def set_password(self, raw_password):
+        self.password = hashers.make_password(raw_password)
+
+    # 入力されたパスワードが正しいか
+    def check_password(self, raw_password):
+        return hashers.check_password(raw_password, self.password)
+
+    # この従業員が、指定した権限を持っているか
+    def has_permission(self, code):
+        if self.role is None or self.role.is_deleted:
+            return False
+        return self.role.has_permission(code)
 
     def __str__(self):
-        return "<Employee:no=" + str(self.employee_no) + "name" + str(self.employee_name) + ">"
+        return f'{self.employee_no} {self.name}'
 
-#書店採番テーブル
-class BSNumbering(models.Model):
-    BSNumbering_no  = models.IntegerField()
+
+# ============================================================
+# 書店
+# ============================================================
+
+# 書店採番（1行だけ持つ。最後に使った番号）
+class StoreNumbering(models.Model):
+    # 最後に使った番号
+    last_number = models.IntegerField(default=0)
+
+
+# 書店
+class Store(models.Model):
+    # 書店コード（自動採番。例：RA0001）
+    code = models.CharField(max_length=6, unique=True, editable=False)
+    # 書店名
+    name = models.CharField(max_length=32)
+    # 電話番号
+    tel = models.CharField(max_length=13)
+    # 郵便番号
+    postal_code = models.CharField(max_length=8)
+    # 住所
+    address = models.CharField(max_length=40)
+    # 割引率（%。今は計算に使わない）
+    discount_rate = models.IntegerField(default=0)
+    # 削除フラグ
+    is_deleted = models.BooleanField(default=False)
 
     def __str__(self):
-        return "<no:" + str(self.BSNumbering_no) + ">"
+        return f'{self.code} {self.name}'
 
-#書店テーブル
-class BookStore(models.Model):
-    BookStore_code  = models.CharField(max_length = 6, unique=True)
-    BookStore_name  = models.CharField(max_length = 32)
-    BookStore_tel   = models.CharField(max_length = 13)
-    BookStore_mall  = models.CharField(max_length = 8)
-    BookStore_add   = models.CharField(max_length = 40)             #住所
-    BookStore_dis   = models.IntegerField()                         #割引率
-    BookStore_flag  = models.BooleanField(default = False)          #削除フラグ
 
-    def __str__(self):
-        return "<code:" + str(self.BookStore_code) + "," + "name:" + str(self.BookStore_name) + ">"
+# ============================================================
+# 商品書籍
+# ============================================================
 
-#商品書籍テーブル
+# 商品書籍
 class Product(models.Model):
-    Product_code    = models.CharField(max_length = 6, unique= True)
-    Product_name    = models.CharField(max_length = 32)
-    Product_price   = models.IntegerField()
-    Product_stock   = models.IntegerField()
+    # 商品書籍コード（例：AR0001）
+    code = models.CharField(max_length=6, unique=True)
+    # 商品書籍名
+    name = models.CharField(max_length=32)
+    # 単価（税込み）
+    price = models.IntegerField(validators=[MinValueValidator(0)])
+    # 在庫数（新しい受注に使える冊数。在庫履歴からのみ変更する）
+    stock = models.IntegerField(default=0, editable=False)
+    # 出荷待ち数（受注で確保済みの冊数。在庫履歴からのみ変更する）
+    reserved = models.IntegerField(default=0, editable=False)
+    # 削除フラグ
+    is_deleted = models.BooleanField(default=False)
 
     def __str__(self):
-        return "<code:" + str(self.Product_code) + "," + "name:" + str(self.Product_name) + ">"
+        return f'{self.code} {self.name}'
 
-#受注テーブル
+
+# ============================================================
+# 受注
+# ============================================================
+
+# 受注採番（1行だけ持つ。最後に使った番号）
+class OrderNumbering(models.Model):
+    # 最後に使った番号
+    last_number = models.IntegerField(default=0)
+
+
+# 受注
 class Order(models.Model):
-    Order_num       = models.CharField(max_length = 6, unique = True)
-    Order_store     = models.ForeignKey(BookStore, to_field="BookStore_code",on_delete = models.SET_NULL, null = True)
-    Order_employee  = models.ForeignKey(Employee, to_field="employee_no",on_delete = models.SET_NULL, null = True)
-    Order_amount    = models.IntegerField()
-    Order_detail    = models.IntegerField()
-    Order_delivery  = models.DateField()
-    Order_receipt   = models.DateField()
+
+    # 受注の状態
+    class Status(models.TextChoices):
+        RECEIVED = 'received', '受注済み'
+        SHIPPED = 'shipped', '出荷済み'
+
+    # 受注番号（自動採番。例：000001）
+    order_no = models.CharField(max_length=6, unique=True, editable=False)
+    # 書店
+    store = models.ForeignKey(Store, on_delete=models.PROTECT)
+    # 担当従業員
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT)
+    # 受注合計金額（明細から自動計算）
+    total_amount = models.IntegerField(default=0, editable=False)
+    # 受注明細件数（明細から自動計算）
+    detail_count = models.IntegerField(default=0, editable=False)
+    # 受注日
+    order_date = models.DateField(default=date.today)
+    # 出荷予定日（この日になったら自動出荷）
+    ship_date = models.DateField()
+    # 納入日
+    delivery_date = models.DateField()
+    # 状態（自動で変わる）
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.RECEIVED,
+        editable=False,
+    )
+    # 削除フラグ（キャンセルもこれで表す）
+    is_deleted = models.BooleanField(default=False)
 
     def __str__(self):
-        return "<num:" + str(self.Order_num) + "," + "store:" + str(self.Order_store) + "," + "employee:" + str(self.Order_employee) + ">"
+        return self.order_no
 
-#受注明細テーブル
-class OrderDetails(models.Model):
-    OrderDetails_num    = models.ForeignKey(Order,to_field="Order_num",on_delete=models.SET_NULL, null = True)
-    OrderDetails_code   = models.ForeignKey(Product,to_field="Product_code",on_delete=models.SET_NULL, null = True)
-    OrderDetails_quantity = models.IntegerField()
-    OrderDetails_Amount = models.IntegerField()
+
+# 受注明細
+class OrderDetail(models.Model):
+    # 受注
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='details')
+    # 商品書籍
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    # 受注数量（1以上）
+    quantity = models.IntegerField(validators=[MinValueValidator(1)])
+    # 受注時単価（登録時の商品単価をコピー）
+    unit_price = models.IntegerField(editable=False)
+    # 受注金額（受注時単価 × 受注数量）
+    amount = models.IntegerField(editable=False)
+    # 削除フラグ
+    is_deleted = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            # 同じ受注に同じ商品は1行まで（削除済みの行は数えない）
+            models.UniqueConstraint(
+                fields=['order', 'product'],
+                condition=Q(is_deleted=False),
+                name='unique_active_order_product',
+            ),
+        ]
 
     def __str__(self):
-        return "<num:" + str(self.OrderDetails_num) + "," + "code:" + str(self.OrderDetails_code) + ">"
+        return f'{self.order.order_no} {self.product.code}'
+
+
+# ============================================================
+# 在庫履歴
+# ============================================================
+
+# 在庫履歴（在庫が動くたびに1行追加する。変更・削除はしない）
+class StockHistory(models.Model):
+
+    # 区分（在庫数・出荷待ち数がどう動くかは設計書C章の表のとおり）
+    class Kind(models.TextChoices):
+        RECEIVE = 'receive', '入庫'
+        RESERVE = 'reserve', '引当'
+        RELEASE = 'release', '引当解除'
+        SHIP = 'ship', '出荷'
+        RETURN = 'return', '返品'
+        ADJUST = 'adjust', '調整'
+
+    # 記録した日時（自動）
+    created_at = models.DateTimeField(auto_now_add=True)
+    # 商品書籍
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    # 冊数（調整のときだけマイナスもあり）
+    quantity = models.IntegerField()
+    # 区分
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    # 関連する受注（引当・引当解除・出荷・返品のとき）
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, null=True, blank=True)
+    # 操作した従業員（自動出荷のときは空）
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, null=True, blank=True)
+    # 備考
+    note = models.CharField(max_length=100, blank=True)
+
+    def __str__(self):
+        return f'{self.created_at:%Y-%m-%d} {self.product.code} {self.get_kind_display()} {self.quantity}'

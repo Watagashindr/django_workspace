@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <p>{{ current_employee.name }} さん、お疲れさまです。</p>
+
+    <ul>
+        <li>
+            {% if can_order %}<a href="{% url 'order_entry' %}">受注登録</a>
+            {% else %}<span class="disabled">受注登録</span>{% endif %}
+        </li>
+        <li>
+            {% if can_order %}<a href="{% url 'order_list' %}">受注一覧</a>
+            {% else %}<span class="disabled">受注一覧</span>{% endif %}
+        </li>
+        <li>
+            {% if can_store %}<a href="{% url 'store_search' %}">書店検索</a>
+            {% else %}<span class="disabled">書店検索</span>{% endif %}
+        </li>
+    </ul>
+{% endblock %}

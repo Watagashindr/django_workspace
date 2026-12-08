@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <form method="get">
+        {{ search.search }}
+        <button type="submit">検索</button>
+    </form>
+
+    <p><a href="{% url 'employee_create' %}">従業員登録</a></p>
+
+    <table>
+        <tr>
+            <th>従業員番号</th>
+            <th>従業員名</th>
+            <th>役職</th>
+            <th></th>
+        </tr>
+        {% for employee in employees %}
+        <tr>
+            <td>{{ employee.employee_no }}</td>
+            <td>{{ employee.name }}</td>
+            <td>{{ employee.role.name|default:"（未設定）" }}</td>
+            <td><a href="{% url 'employee_edit' employee.employee_no %}">詳細</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">該当する従業員はいません。</td></tr>
+        {% endfor %}
+    </table>
+{% endblock %}

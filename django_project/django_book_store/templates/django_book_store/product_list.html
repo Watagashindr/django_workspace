@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <form method="get">
+        {{ search.search }}
+        <button type="submit">検索</button>
+    </form>
+
+    <p><a href="{% url 'product_create' %}">商品書籍登録</a></p>
+
+    <table>
+        <tr>
+            <th>商品書籍コード</th>
+            <th>商品書籍名</th>
+            <th>単価(税込)</th>
+            <th>在庫数</th>
+            <th>出荷待ち数</th>
+            <th></th>
+        </tr>
+        {% for product in products %}
+        <tr>
+            <td>{{ product.code }}</td>
+            <td>{{ product.name }}</td>
+            <td>{{ product.price }}円</td>
+            <td>{{ product.stock }}</td>
+            <td>{{ product.reserved }}</td>
+            <td><a href="{% url 'product_edit' product.code %}">詳細</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">該当する商品書籍はありません。</td></tr>
+        {% endfor %}
+    </table>
+{% endblock %}

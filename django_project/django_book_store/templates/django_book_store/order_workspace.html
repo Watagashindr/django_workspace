@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    {% if msg %}<p>{{ msg }}</p>{% endif %}
+
+    {# 受注の内容 #}
+    <table>
+        <tr><th>受注番号</th><td>{{ order.order_no }}</td></tr>
+        <tr><th>書店</th><td>{{ order.store.code }} {{ order.store.name }}</td></tr>
+        <tr><th>受注日</th><td>{{ order.order_date|date:"Y-m-d" }}</td></tr>
+        <tr><th>出荷予定日</th><td>{{ order.ship_date|date:"Y-m-d" }}</td></tr>
+        <tr><th>納入日</th><td>{{ order.delivery_date|date:"Y-m-d" }}</td></tr>
+        <tr><th>状態</th><td>{{ order.get_status_display }}</td></tr>
+        <tr><th>合計金額</th><td>{{ order.total_amount }}円（{{ order.detail_count }}件）</td></tr>
+    </table>
+
+    {# 明細の追加 #}
+    {% if not readonly %}
+    <h2>商品を追加</h2>
+    <form method="post">
+        {% csrf_token %}
+        <table>
+            {{ add_form.as_table }}
+        </table>
+        <button type="submit" name="action" value="add">追加</button>
+    </form>
+    {% endif %}
+
+    {# 明細の一覧（行ごとに数量変更・削除） #}
+    <h2>明細</h2>
+    <table>
+        <tr>
+            <th>商品書籍</th>
+            <th>受注時単価</th>
+            <th>受注数量</th>
+            <th>受注金額</th>
+            <th></th>
+        </tr>
+        {% for detail in details %}
+        <tr>
+            <td>{{ detail.product.code }} {{ detail.product.name }}</td>
+            <td>{{ detail.unit_price }}円</td>
+            <td>
+                {% if readonly %}
+                    {{ detail.quantity }}
+                {% else %}
+                <form method="post" id="detail-{{ detail.pk }}">
+                    {% csrf_token %}
+                    <input type="hidden" name="detail_id" value="{{ detail.pk }}">
+                    <input type="number" name="quantity" value="{{ detail.quantity }}" min="1">
+                </form>
+                {% endif %}
+            </td>
+            <td>{{ detail.amount }}円</td>
+            <td>
+                {% if not readonly %}
+                <button type="submit" form="detail-{{ detail.pk }}" name="action" value="update">変更</button>
+                <button type="submit" form="detail-{{ detail.pk }}" name="action" value="delete"
+                        onclick="return confirm('この明細を削除しますか？');">削除</button>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">明細はまだありません。</td></tr>
+        {% endfor %}
+    </table>
+
+    {# 受注全体の操作 #}
+    {% if readonly %}
+        <p>出荷済みのため、変更できません。</p>
+    {% else %}
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" name="action" value="cancel"
+                onclick="return confirm('この受注をキャンセルしますか？確保した在庫は戻ります。');">受注をキャンセル</button>
+    </form>
+    {% endif %}
+
+    <p><a href="{% url 'home' %}">HOMEへ戻る</a></p>
+{% endblock %}

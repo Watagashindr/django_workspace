@@ -1,118 +1,92 @@
-from django.shortcuts import render,redirect
-from django.http import HttpResponse
-import requests
 from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from ..forms import SearchForm,EmployeeForm
+from .. import services
+from ..decorators import login_required, permission_required
+from ..forms import EmployeeForm, SearchForm
 from ..models import Employee
 
-#従業員一覧画面
-def employeeList(request):
+# この画面群に必要な権限
+PERMISSION = 'employee_manage'
 
-    #UserIDをsessionから取得(デフォルト値になった場合エラーとする)
-        user_id = request.session.get('employee_num','NoID')
-    
-        #UserIDがエラーの場合セッションをリセットしログインへ
-        if user_id == 'NoID':
-            return redirect('logout')
-    
-        #UserIDを使用してUserNameを取得
-        employee = Employee.objects.get(employee_no = user_id)
-        user_name = employee.employee_name
 
-        listdata = Employee.objects.all()
-    
-        params = {
-            'title'      : '従業員一覧',
-            'UserName'   : user_name,
-            'id'         : user_id,
-            'listdata'   : listdata,
-            'msg'        : '',
-            'search'     : SearchForm(),
-        }
+# 従業員一覧
+@login_required
+@permission_required(PERMISSION)
+def employee_list(request):
+    form = SearchForm(request.GET or None)
+    employees = (
+        Employee.objects
+        .select_related('role')
+        .filter(is_deleted=False)
+        .order_by('employee_no')
+    )
 
-        #検索機能を実装
-        if ('search' in request.POST):
-              keyword = request.POST.get('search','').strip()
-              listdataitem = Employee.objects.filter(Q(employee_no__icontains=keyword) | Q(employee_name__icontains=keyword))
-              params['listdata'] = listdataitem
-    
-        return render(request, "django_book_store/employee.html",params)
-
-#従業員新規登録
-def employeeCreate(request):
+    if form.is_valid():
+        keyword = form.cleaned_data['search'].strip()
+        if keyword:
+            employees = employees.filter(Q(employee_no__icontains=keyword) | Q(name__icontains=keyword))
 
     params = {
-        'title'      : '従業員新規登録',
-        'data'       : EmployeeForm(),
-        'msg'        : '従業員新規登録です。',
-        'form_action': reverse('employeeCreate'),
+        'title': '従業員一覧',
+        'search': form,
+        'employees': employees,
     }
+    return render(request, 'django_book_store/employee_list.html', params)
 
-    #UserIDをsessionから取得(デフォルト値になった場合エラーとする)
-    user_id = request.session.get('employee_num','NoID')
 
-    #POST送信で値が来たとき
-    if(request.method == 'POST'):
+# 従業員登録
+@login_required
+@permission_required(PERMISSION)
+def employee_create(request):
+    form = EmployeeForm(request.POST or None)
 
-        obj = Employee()
-        employee = EmployeeForm(request.POST, instance=obj)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        return redirect('employee_list')
 
-        #バリテーションを用いて従業員の重複防止を実装
-        if employee.is_valid():
-            employee_no     = employee.cleaned_data['employee_no']
-            employee_name   = employee.cleaned_data['employee_name']
+    params = {
+        'title': '従業員登録',
+        'data': form,
+        'msg': '従業員番号は、削除した従業員のものも含めて重複できません。',
+        'form_action': reverse('employee_create'),
+        'back_url': reverse('employee_list'),
+    }
+    return render(request, 'commonHTML/Create.html', params)
 
-            list = Employee.objects.filter(Q(employee_no = employee_no) |  Q(employee_name = employee_name) ).exists()
 
-            #データが存在していた場合重複になるので却下
-            if list :
-                params['msg'] = 'すでに存在しているデータです。'
-            else :
-                employee.save()
-                #UserIDがエラーの場合セッションをリセットしログインへ
-                if user_id == 'NoID':
-                    return redirect('logout')
-                return redirect('employeeList')
+# 従業員詳細（変更・削除）
+@login_required
+@permission_required(PERMISSION)
+def employee_edit(request, employee_no):
+    employee = get_object_or_404(Employee, employee_no=employee_no, is_deleted=False)
+    form = EmployeeForm(request.POST or None, instance=employee)
+    msg = ''
 
-    return render(request, "commonHTML/Create.html",params)
+    if request.method == 'POST':
+        action = request.POST.get('action')
 
-#従業員情報詳細表示&編集削除
-def employeeDetails(request,num):
-    #UserIDをsessionから取得(デフォルト値になった場合エラーとする)
-        user_id = request.session.get('employee_num','NoID')
-    
-        #UserIDがエラーの場合セッションをリセットしログインへ
-        if user_id == 'NoID':
-            return redirect('logout')
+        if action == 'save' and form.is_valid():
+            form.save()
+            return redirect('employee_list')
 
-        #UserIDを使用してUserNameを取得
-        employee = Employee.objects.get(employee_no = user_id)
-        user_name = employee.employee_name
+        if action == 'delete':
+            if employee.pk == request.employee.pk:
+                msg = '自分自身は削除できません。'
+            else:
+                try:
+                    services.delete_employee(employee)
+                    return redirect('employee_list')
+                except services.ServiceError as e:
+                    msg = str(e)
 
-        obj = Employee.objects.get(id=num)
-
-        params = {
-            'title'      : '詳細&編集削除',
-            'id'         : user_id,
-            'UserName'   : user_name,
-            'msg'        : '',
-            'choiceid'   : num,
-            'data'       : EmployeeForm(instance=obj),
-            'form_action': reverse('employeeDetails',args=[num]),
-        }
-
-        if request.method == 'POST':
-            action = request.POST.get('action')
-
-            if action == 'save':
-                saveForm = EmployeeForm(request.POST, instance=obj)
-                saveForm.save()
-                return redirect('employeeList')
-            if action == 'delete':
-                obj.delete()
-                return redirect('employeeList')
-
-        return render(request, "commonHTML/Details.html",params)
-
+    params = {
+        'title': f'従業員詳細（{employee.employee_no}）',
+        'data': form,
+        'msg': msg,
+        'form_action': reverse('employee_edit', args=[employee.employee_no]),
+        'back_url': reverse('employee_list'),
+        'readonly': False,
+    }
+    return render(request, 'commonHTML/Details.html', params)

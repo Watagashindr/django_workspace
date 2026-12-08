@@ -1,53 +1,43 @@
-from django.shortcuts import render,redirect
-from django.http import HttpResponse
-import requests
-from django.db.models import Q
-from django.urls import reverse
+from django.shortcuts import redirect, render
 
+from ..decorators import SESSION_KEY
 from ..forms import LoginForm
 from ..models import Employee
 
-#ログイン
+
+# ログイン
 def login(request):
+    # すでにログインしているなら HOME へ
+    if request.session.get(SESSION_KEY):
+        return redirect('home')
+
+    form = LoginForm(request.POST or None)
+    msg = '従業員番号とパスワードを入力してください。'
+
+    if request.method == 'POST' and form.is_valid():
+        employee = Employee.objects.filter(
+            employee_no=form.cleaned_data['employee_no'],
+            is_deleted=False,
+        ).first()
+
+        if employee is not None and employee.check_password(form.cleaned_data['password']):
+            # セッションIDを新しく発行し直してから、ログイン情報を保存する
+            request.session.cycle_key()
+            request.session[SESSION_KEY] = employee.id
+            return redirect('home')
+
+        msg = '従業員番号またはパスワードが違います。'
 
     params = {
-        'title'      : 'Login',
-        'msg'        : '',
-        'form'       : None,
+        'title': 'ログイン',
+        'form': form,
+        'msg': msg,
     }
-    
-    
-    #POST送信で値が来たとき
-    if request.method == 'POST':
-        loginform = LoginForm(request.POST)
-        params['form'] = loginform
+    return render(request, 'django_book_store/login.html', params)
 
-        #バリテーションチェックを用いてログイン機能を実装
-        if loginform.is_valid():
-            employee_num = loginform.cleaned_data['login_id']
-            password = loginform.cleaned_data['password']
 
-            list = Employee.objects.filter(employee_no = employee_num,password = password).exists()
-
-            #データが存在していたら
-            if list :
-                #sessionを使用しIDを保持
-                request.session['employee_num'] = employee_num
-                return redirect('index')
-            else:
-                params['msg'] = '従業員番号が間違っています'
-
-    #ログイン画面を開くとき
-    else :
-
-        loginform = LoginForm()
-        params['form'] = loginform
-        params['msg'] = '従業員番号とパスワードを入力してください。'
-
-    return render(request, "django_book_store/login.html",params)
-
-#ログアウト
+# ログアウト
 def logout(request):
-    #session全削除後loginに移動
+    # セッションを全削除してログイン画面へ
     request.session.flush()
     return redirect('login')

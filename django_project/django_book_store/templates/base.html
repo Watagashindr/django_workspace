@@ -1,52 +1,34 @@
 <!DOCTYPE html>
 {% load static %}
-
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <link rel="stylesheet" type="text/css" href="{% static 'django_book_store/css/style.css' %}" />
-    <script src="https://unpkg.com/htmx.org@2.0.8"></script>
+    <link rel="stylesheet" href="{% static 'django_book_store/css/style.css' %}">
     <title>{% block title %}販売管理システム{% endblock %}</title>
 </head>
-<body>
+<body{% if background_url %} style="background-image: url('{{ background_url }}'); background-size: cover; background-attachment: fixed;"{% endif %}>
 
+    {% if current_employee %}
     <nav>
-        <a href="{% url 'index' %}">ホーム</a>
-        <a href="{% url 'employeeList' %}">従業員一覧</a>
-        <a href="{% url 'orderReceipt' %}">注文管理</a>
-        <a href="{% url 'BSManagement' %}">書店管理</a>
+        <a href="{% url 'home' %}">HOME</a>
+        <a href="{% url 'menu' %}">メニュー</a>
+        <span>{{ current_employee.name }} さん</span>
         <a href="{% url 'logout' %}">ログアウト</a>
-
-        <a href="{% url 'index' %}">テスト</a>
-
-        
-
     </nav>
+    {% endif %}
 
     <header>
-        
-        <h1>{{title}}</h1>
-
-        
-
+        <h1>{{ title }}</h1>
     </header>
 
     <main>
-
         {% block content %}
         {% endblock %}
-        
     </main>
 
     <footer>
-
         <p>販売管理システム</p>
-        
-
     </footer>
-    
+
 </body>
-
-
-
 </html>

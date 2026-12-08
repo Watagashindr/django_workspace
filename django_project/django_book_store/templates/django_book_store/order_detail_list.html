@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <table>
+        <tr><th>受注番号</th><td>{{ order.order_no }}</td></tr>
+        <tr><th>書店</th><td>{{ order.store.code }} {{ order.store.name }}</td></tr>
+        <tr><th>担当</th><td>{{ order.employee.name }}</td></tr>
+        <tr><th>出荷予定日</th><td>{{ order.ship_date|date:"Y-m-d" }}</td></tr>
+        <tr><th>状態</th><td>{{ order.get_status_display }}</td></tr>
+        <tr><th>合計金額</th><td>{{ order.total_amount }}円（{{ order.detail_count }}件）</td></tr>
+    </table>
+
+    {% if readonly %}
+        <p>出荷済みのため、明細は変更できません。</p>
+    {% else %}
+        <p><a href="{% url 'order_detail_create' order.order_no %}">明細を追加</a></p>
+    {% endif %}
+
+    <table>
+        <tr>
+            <th>商品書籍コード</th>
+            <th>商品書籍名</th>
+            <th>受注時単価</th>
+            <th>受注数量</th>
+            <th>受注金額</th>
+            <th></th>
+        </tr>
+        {% for detail in details %}
+        <tr>
+            <td>{{ detail.product.code }}</td>
+            <td>{{ detail.product.name }}</td>
+            <td>{{ detail.unit_price }}円</td>
+            <td>{{ detail.quantity }}</td>
+            <td>{{ detail.amount }}円</td>
+            <td><a href="{% url 'order_detail_edit' order.order_no detail.pk %}">詳細</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">明細はまだありません。</td></tr>
+        {% endfor %}
+    </table>
+
+    <p>
+        <a href="{% url 'order_edit' order.order_no %}">受注詳細へ</a> ／
+        <a href="{% url 'order_list' %}">受注一覧へ</a>
+    </p>
+{% endblock %}

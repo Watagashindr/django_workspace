@@ -1,9 +1,22 @@
 {% extends "base.html" %}
 
 {% block title %}
-{{title}}
+{{ title }}
 {% endblock %}
 
 {% block content %}
-        <p>{{msg|safe}}</p>
+    {% if msg %}<p>{{ msg }}</p>{% endif %}
+    <form action="{{ form_action }}" method="post">
+        {% csrf_token %}
+        <table>
+            {{ data.as_table }}
+        </table>
+        <button type="submit" name="action" value="save" {% if readonly %}disabled{% endif %}>保存</button>
+        <button type="submit" name="action" value="delete" {% if readonly %}disabled{% endif %}
+                onclick="return confirm('削除しますか？');">削除</button>
+    </form>
+        {% for link in links %}
+        <p><a href="{{ link.url }}">{{ link.label }}</a></p>
+    {% endfor %}
+    {% if back_url %}<p><a href="{{ back_url }}">戻る</a></p>{% endif %}
 {% endblock %}

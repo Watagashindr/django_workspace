@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <form method="get">
+        <label>書店コード <input type="text" name="code" value="{{ code }}" maxlength="6"></label>
+        <button type="submit">検索</button>
+    </form>
+
+    {% if msg %}<p>{{ msg }}</p>{% endif %}
+
+    {% if store %}
+    <table>
+        <tr><th>書店コード</th><td>{{ store.code }}</td></tr>
+        <tr><th>書店名</th><td>{{ store.name }}</td></tr>
+        <tr><th>電話番号</th><td>{{ store.tel }}</td></tr>
+        <tr><th>郵便番号</th><td>{{ store.postal_code }}</td></tr>
+        <tr><th>住所</th><td>{{ store.address }}</td></tr>
+        <tr><th>割引率</th><td>{{ store.discount_rate }}%</td></tr>
+    </table>
+    <p><a href="{% url 'store_edit' store.code %}">変更・削除</a></p>
+    {% endif %}
+{% endblock %}

@@ -1,127 +1,119 @@
-from django.shortcuts import render,redirect
-from django.http import HttpResponse
-import requests
 from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from ..forms import SearchForm,OrderForm
-from ..models import Employee,Product,Order,OrderDetails
+from .. import services
+from ..decorators import login_required, permission_required
+from ..forms import OrderForm, SearchForm
+from ..models import Order
+
+# この画面群に必要な権限
+PERMISSION = 'order_manage'
 
 
-#受注管理画面
-def orderReceipt(request):
+# 受注一覧（キーワードと状態で絞り込み）
+@login_required
+@permission_required(PERMISSION)
+def order_list(request):
+    form = SearchForm(request.GET or None)
+    status = request.GET.get('status', '')
 
-    #UserIDをsessionから取得(デフォルト値になった場合エラーとする)
-        user_id = request.session.get('employee_num','NoID')
-    
-        #UserIDがエラーの場合セッションをリセットしログインへ
-        if user_id == 'NoID':
-            return redirect('logout')
-    
-        #UserIDを使用してUserNameを取得
-        employee = Employee.objects.get(employee_no = user_id)
-        user_name = employee.employee_name
+    orders = (
+        Order.objects
+        .select_related('store', 'employee')
+        .filter(is_deleted=False)
+        .order_by('-order_no')
+    )
 
-        listdata = Order.objects.all()
-    
-        params = {
-            'title'      : '受注管理画面',
-            'UserName'   : user_name,
-            'id'         : user_id,
-            'listdata'   : listdata,
-            'msg'        : '',
-            'search'     : SearchForm(),
-        }
-
-
-        #検索機能を実装
-        if ('search' in request.POST):
-            keyword = request.POST.get('search','').strip()
-            listdataitem = Order.objects.filter(Q(Order_num__icontains=keyword) | Q(Order_store__BookStore_code__icontains=keyword) | Q(Order_employee__employee_no__icontains=keyword))
-            params['listdata'] = listdataitem
-            
-        return render(request, "django_book_store/order.html",params)
-
-
-#受注新規登録
-def orderCreate(request):
+    if form.is_valid():
+        keyword = form.cleaned_data['search'].strip()
+        if keyword:
+            orders = orders.filter(
+                Q(order_no__icontains=keyword)
+                | Q(store__code__icontains=keyword)
+                | Q(store__name__icontains=keyword)
+                | Q(employee__employee_no__icontains=keyword)
+                | Q(employee__name__icontains=keyword)
+            )
+    if status:
+        orders = orders.filter(status=status)
 
     params = {
-        'title'      : '受注新規登録',
-        'data'       : OrderForm(),
-        'msg'        : '受注新規登録です。',
-        'form_action': reverse('orderCreate'),
+        'title': '受注一覧',
+        'search': form,
+        'status': status,
+        'status_choices': Order.Status.choices,
+        'orders': orders,
     }
-
-    #UserIDをsessionから取得(デフォルト値になった場合エラーとする)
-    user_id = request.session.get('employee_num','NoID')
-
-    #UserIDがエラーの場合セッションをリセットしログインへ
-    if user_id == 'NoID':
-        return redirect('logout')
-
-    #POST送信で値が来たとき
-    if(request.method == 'POST'):
-
-        obj = Order()
-        form = OrderForm(request.POST, instance=obj)
+    return render(request, 'django_book_store/order_list.html', params)
 
 
-        #バリテーションを用いて受注の重複防止を実装
-        if form.is_valid():
-            Order_num   = form.cleaned_data['Order_num']
-            Order_store   = form.cleaned_data['Order_store']
+# 受注登録（設定画面側。登録後は明細一覧へ）
+@login_required
+@permission_required(PERMISSION)
+def order_create(request):
+    form = OrderForm(request.POST or None)
 
-            # 重複をチェック
-            list = Order.objects.filter(Q(Order_num = Order_num) |  Q(Order_store = Order_store) ).exists()
+    if request.method == 'POST' and form.is_valid():
+        order = form.save(commit=False)
+        services.create_order(order, request.employee)
+        return redirect('order_detail_list', order_no=order.order_no)
 
-            #データが存在していた場合重複になるので却下
-            if list :
-                params['msg'] = 'すでに存在しているデータです。'
-            else :
-                obj.save()
-                return redirect('orderReceipt')
+    params = {
+        'title': '受注登録',
+        'data': form,
+        'msg': '受注番号と担当者は自動で設定されます。',
+        'form_action': reverse('order_create'),
+        'back_url': reverse('order_list'),
+    }
+    return render(request, 'commonHTML/Create.html', params)
 
-    return render(request, "commonHTML/Create.html",params)
 
+# 受注詳細（変更・キャンセル。出荷済みは表示のみ）
+@login_required
+@permission_required(PERMISSION)
+def order_edit(request, order_no):
+    order = get_object_or_404(
+        Order.objects.select_related('store', 'employee'),
+        order_no=order_no,
+        is_deleted=False,
+    )
+    form = OrderForm(request.POST or None, instance=order)
 
-#Order詳細＆編集
-def orderEdit(request,num):
+    # 出荷済みなら全項目を変更不可にする
+    readonly = order.status == Order.Status.SHIPPED
+    if readonly:
+        for field in form.fields.values():
+            field.disabled = True
 
-    #UserIDをsessionから取得(デフォルト値になった場合エラーとする)
-        user_id = request.session.get('employee_num','NoID')
-        
-        #UserIDがエラーの場合セッションをリセットしログインへ
-        if user_id == 'NoID':
-            return redirect('logout')
-    
-        #UserIDを使用してUserNameを取得
-        employee = Employee.objects.get(employee_no = user_id)
-        user_name = employee.employee_name
-    
-        obj = Order.objects.get(id=num)
-    
-        params = {
-            'title'      : '詳細&編集削除',
-            'id'         : user_id,
-            'UserName'   : user_name,
-            'msg'        : '',
-            'choiceid'   : num,
-            'data'       : OrderForm(instance=obj),
-            'form_action': reverse('orderEdit',args=[num]),
-        }
-    
-        if request.method == 'POST':
-            action = request.POST.get('action')
-    
-            if action == 'save':
-                saveForm = OrderForm(request.POST, instance=obj)
-                saveForm.save()
-                return redirect('orderReceipt')
+    msg = (
+        f'状態：{order.get_status_display()}　'
+        f'担当：{order.employee.name}　'
+        f'明細件数：{order.detail_count}　'
+        f'合計金額：{order.total_amount}円'
+    )
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        try:
+            if action == 'save' and form.is_valid():
+                services.update_order(form.save(commit=False))
+                return redirect('order_list')
             if action == 'delete':
-                obj.delete()
-                return redirect('orderReceipt')
-    
-        return render(request, "commonHTML/Details.html",params)
-     
+                services.cancel_order(order, request.employee)
+                return redirect('order_list')
+        except services.ServiceError as e:
+            msg = str(e)
 
+    params = {
+        'title': f'受注詳細（{order.order_no}）',
+        'data': form,
+        'msg': msg,
+        'form_action': reverse('order_edit', args=[order.order_no]),
+        'back_url': reverse('order_list'),
+        'readonly': readonly,
+        'links': [
+            {'label': '明細を見る', 'url': reverse('order_detail_list', args=[order.order_no])},
+        ],
+    }
+    return render(request, 'commonHTML/Details.html', params)
