@@ -1,39 +1,80 @@
 <!DOCTYPE html>
 {% load static %}
-<html lang="ja" data-theme="{{ theme }}">
+<html lang="ja" data-theme="{{ theme }}" data-accent="{{ accent }}">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="{% static 'django_book_store/css/style.css' %}">
     <title>{% block title %}販売管理システム{% endblock %}</title>
 </head>
-<body{% if background_url %} class="has-wallpaper" style="background-image: url('{{ background_url }}');"{% endif %}>
+<body class="{% if current_employee %}is-member{% else %}is-guest{% endif %}{% if background_url %} has-wallpaper{% endif %}"
+      {% if background_url %}style="background-image: url('{{ background_url }}');"{% endif %}>
 
     {% if current_employee %}
-    <nav>
-        <a href="{% url 'home' %}">HOME</a>
-        <a href="{% url 'menu' %}">メニュー</a>
+    {# ===== 上部のタイトルバー ===== #}
+    <header class="titlebar">
+        <a class="titlebar-brand" href="{% url 'home' %}">
+            <span class="brand-mark">書</span>
+            <span class="brand-name">販売管理システム</span>
+        </a>
+        <a class="titlebar-user" href="{% url 'account_settings' %}" title="アカウント設定">
+            <span class="titlebar-username">{{ current_employee.name }}</span>
+            <span class="avatar">{{ avatar_initial }}</span>
+        </a>
+    </header>
+
+    {# ===== 左のアイコン列（アイコン画像は img/pageimage/ に置き、CSS でサブカラーに塗る） ===== #}
+    <nav class="app-rail">
+        <a class="rail-item{% if nav_section == 'home' %} active{% endif %}" href="{% url 'home' %}">
+            <span class="rail-icon" style="--icon: url('{% static 'django_book_store/img/pageimage/icon_home.svg' %}');"></span>
+            <span>HOME</span>
+        </a>
+        <a class="rail-item{% if nav_section == 'menu' %} active{% endif %}" href="{% url 'menu' %}">
+            <span class="rail-icon" style="--icon: url('{% static 'django_book_store/img/pageimage/icon_menu.svg' %}');"></span>
+            <span>メニュー</span>
+        </a>
         {% if can_sns %}
-            <a href="{% url 'timeline' %}">タイムライン</a>
-            <a href="{% url 'talk_list' %}">トーク{% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}</a>
+        <a class="rail-item{% if nav_section == 'timeline' %} active{% endif %}" href="{% url 'timeline' %}">
+            <span class="rail-icon" style="--icon: url('{% static 'django_book_store/img/pageimage/icon_timeline.svg' %}');"></span>
+            <span>タイムライン</span>
+        </a>
+        <a class="rail-item{% if nav_section == 'talk' %} active{% endif %}" href="{% url 'talk_list' %}">
+            <span class="rail-icon" style="--icon: url('{% static 'django_book_store/img/pageimage/icon_talk.svg' %}');"></span>
+            <span>トーク</span>
+            {% if unread_count %}<span class="badge rail-badge">{{ unread_count }}</span>{% endif %}
+        </a>
         {% endif %}
-        <span class="nav-user">{{ current_employee.name }} さん</span>
-        <a href="{% url 'account_settings' %}">設定</a>
-        <a href="{% url 'logout' %}">ログアウト</a>
+
+        <div class="rail-bottom">
+            <a class="rail-item{% if nav_section == 'settings' %} active{% endif %}" href="{% url 'account_settings' %}">
+                <span class="rail-icon" style="--icon: url('{% static 'django_book_store/img/pageimage/icon_settings.svg' %}');"></span>
+                <span>設定</span>
+            </a>
+            <a class="rail-item" href="{% url 'logout' %}">
+                <span class="rail-icon" style="--icon: url('{% static 'django_book_store/img/pageimage/icon_logout.svg' %}');"></span>
+                <span>ログアウト</span>
+            </a>
+        </div>
     </nav>
     {% endif %}
 
-    <header>
-        <h1>{{ title }}</h1>
-    </header>
+    {# ===== 本文 ===== #}
+    <main class="content">
+        {% if not current_employee %}
+        <div class="guest-brand">
+            <span class="brand-mark brand-mark-large">書</span>
+            <span class="brand-name">販売管理システム</span>
+        </div>
+        {% endif %}
 
-    <main>
-        {% block content %}
-        {% endblock %}
+        <div class="page-head">
+            <h1>{{ title }}</h1>
+        </div>
+        <div class="page-body">
+            {% block content %}
+            {% endblock %}
+        </div>
     </main>
-
-    <footer>
-        <p>販売管理システム</p>
-    </footer>
 
 </body>
 </html>

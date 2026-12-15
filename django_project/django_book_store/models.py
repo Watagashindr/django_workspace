@@ -258,8 +258,24 @@ class AccountSetting(models.Model):
     class Theme(models.TextChoices):
         OS = 'os', 'OS標準'
         WHITE = 'white', '白'
-        GRAY = 'gray', 'グレー'
         BLACK = 'black', '黒'
+
+    # サブカラー
+    class Accent(models.TextChoices):
+        PURPLE = 'purple', '紫'
+        BLUE = 'blue', '青'
+        TEAL = 'teal', 'ティール'
+        GREEN = 'green', '緑'
+        YELLOW = 'yellow', '黄'
+        ORANGE = 'orange', 'オレンジ'
+        RED = 'red', '赤'
+        PINK = 'pink', 'ピンク'
+        GRAY = 'gray', 'グレー'
+
+    # （employee、display_name、bio、theme はそのまま）
+
+    # サブカラー
+    accent_color = models.CharField(max_length=10, choices=Accent.choices, default=Accent.PURPLE)
 
     # 従業員（1対1）
     employee = models.OneToOneField(Employee, on_delete=models.PROTECT, related_name='setting')

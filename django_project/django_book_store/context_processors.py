@@ -4,17 +4,37 @@ from django.urls import reverse
 from . import services
 
 
-# すべての画面のテンプレートに、ログイン中の従業員・壁紙・テーマ・未読件数を渡す
+# 今開いている画面が、左のアイコン列のどれに当たるかを決める
+def _nav_section(request):
+    match = getattr(request, 'resolver_match', None)
+    url_name = match.url_name if match and match.url_name else ''
+
+    if url_name == 'home':
+        return 'home'
+    if url_name == 'timeline' or url_name.startswith('post_'):
+        return 'timeline'
+    if url_name.startswith('talk_') or url_name.startswith('message_'):
+        return 'talk'
+    if url_name == 'account_settings':
+        return 'settings'
+    return 'menu'
+
+
+# すべての画面のテンプレートに、ログイン中の従業員・壁紙・テーマ・サブカラー・未読件数などを渡す
 def current_employee(request):
     employee = getattr(request, 'employee', None)
 
+    # ログインしていないとき（ログイン画面など）
     if employee is None:
         return {
             'current_employee': None,
             'background_url': '',
             'theme': 'os',
+            'accent': 'purple',
             'unread_count': 0,
             'can_sns': False,
+            'nav_section': '',
+            'avatar_initial': '',
         }
 
     setting = services.get_setting(employee)
@@ -32,6 +52,9 @@ def current_employee(request):
         'current_employee': employee,
         'background_url': background_url,
         'theme': setting.theme,
+        'accent': setting.accent_color,
         'unread_count': services.unread_count(employee) if can_sns else 0,
         'can_sns': can_sns,
+        'nav_section': _nav_section(request),
+        'avatar_initial': employee.name[:1],
     }

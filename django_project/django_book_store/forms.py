@@ -282,11 +282,12 @@ class AccountSettingForm(forms.ModelForm):
 
     class Meta:
         model = AccountSetting
-        fields = ['display_name', 'bio', 'theme', 'wallpaper_preset']
+        fields = ['display_name', 'bio', 'theme', 'accent_color', 'wallpaper_preset']
         labels = {
             'display_name': '表示名',
             'bio': '自己紹介',
             'theme': 'テーマ',
+            'accent_color': 'サブカラー',
         }
         widgets = {'bio': forms.Textarea(attrs={'rows': 3})}
 

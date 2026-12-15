@@ -5,8 +5,9 @@
 {% endblock %}
 
 {% block content %}
+    <div class="menu-grid">
     {% for section in sections %}
-        <section>
+        <section class="menu-card{% if not section.enabled %} is-disabled{% endif %}">
             <h2>{{ section.title }}</h2>
             <ul>
                 {% for item in section.items %}
@@ -21,4 +22,5 @@
             </ul>
         </section>
     {% endfor %}
+    </div>
 {% endblock %}

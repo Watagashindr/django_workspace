@@ -8,6 +8,9 @@
     <p>{{ current_employee.name }} さん、お疲れさまです。</p>
 
     <h2>業務</h2>
+
+    <ul class="quick-links"></ul>
+    
     <ul>
         <li>
             {% if can_order %}<a href="{% url 'order_entry' %}">受注登録</a>
