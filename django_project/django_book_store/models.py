@@ -1,4 +1,5 @@
 from datetime import date
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 from django.contrib.auth import hashers
 from django.core.validators import MinValueValidator
@@ -53,8 +54,6 @@ class Employee(models.Model):
     password = models.CharField(max_length=128)
     # 役職（未設定も可）
     role = models.ForeignKey(Role, on_delete=models.PROTECT, null=True, blank=True)
-    # 背景画像のファイル名（static/django_book_store/img/ に置く。空欄なら背景なし）
-    background_image = models.CharField(max_length=100, blank=True)
     # 削除フラグ
     is_deleted = models.BooleanField(default=False)
 
@@ -98,8 +97,11 @@ class Store(models.Model):
     postal_code = models.CharField(max_length=8)
     # 住所
     address = models.CharField(max_length=40)
-    # 割引率（%。今は計算に使わない）
-    discount_rate = models.IntegerField(default=0)
+    # 割引率（%。0〜99）
+    discount_rate = models.IntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(99)],
+    )
     # 削除フラグ
     is_deleted = models.BooleanField(default=False)
 
@@ -154,6 +156,8 @@ class Order(models.Model):
     store = models.ForeignKey(Store, on_delete=models.PROTECT)
     # 担当従業員
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT)
+    # 割引率（%。受注登録時の書店の割引率をコピー）
+    discount_rate = models.IntegerField(default=0, editable=False)
     # 受注合計金額（明細から自動計算）
     total_amount = models.IntegerField(default=0, editable=False)
     # 受注明細件数（明細から自動計算）
@@ -188,7 +192,7 @@ class OrderDetail(models.Model):
     quantity = models.IntegerField(validators=[MinValueValidator(1)])
     # 受注時単価（登録時の商品単価をコピー）
     unit_price = models.IntegerField(editable=False)
-    # 受注金額（受注時単価 × 受注数量）
+    # 受注金額（受注時単価 × 受注数量 × (100 − 割引率) ÷ 100、1円未満切り捨て）
     amount = models.IntegerField(editable=False)
     # 削除フラグ
     is_deleted = models.BooleanField(default=False)
@@ -240,3 +244,113 @@ class StockHistory(models.Model):
 
     def __str__(self):
         return f'{self.created_at:%Y-%m-%d} {self.product.code} {self.get_kind_display()} {self.quantity}'
+
+
+
+# ============================================================
+# アカウント設定
+# ============================================================
+
+# アカウント設定（従業員1人につき1行）
+class AccountSetting(models.Model):
+
+    # テーマ
+    class Theme(models.TextChoices):
+        OS = 'os', 'OS標準'
+        WHITE = 'white', '白'
+        GRAY = 'gray', 'グレー'
+        BLACK = 'black', '黒'
+
+    # 従業員（1対1）
+    employee = models.OneToOneField(Employee, on_delete=models.PROTECT, related_name='setting')
+    # 表示名（SNSで使う。空欄なら従業員名）
+    display_name = models.CharField(max_length=32, blank=True)
+    # 自己紹介
+    bio = models.CharField(max_length=200, blank=True)
+    # テーマ
+    theme = models.CharField(max_length=10, choices=Theme.choices, default=Theme.OS)
+    # 用意した壁紙のファイル名（static/django_book_store/img/wallpapers/ に置く）
+    wallpaper_preset = models.CharField(max_length=100, blank=True)
+    # アップロードした壁紙の id（media DB の MediaFile。別のDBなので外部キーにはできない）
+    wallpaper_file_id = models.IntegerField(null=True, blank=True, editable=False)
+
+    # SNSで表示する名前
+    def get_display_name(self):
+        return self.display_name or self.employee.name
+
+    def __str__(self):
+        return self.get_display_name()
+
+
+# 画像ファイル（media DB に保存する）
+class MediaFile(models.Model):
+    # 画像のデータそのもの
+    data = models.BinaryField()
+    # 形式（例：image/png）
+    content_type = models.CharField(max_length=50)
+    # 元のファイル名
+    filename = models.CharField(max_length=255)
+    # 登録日時
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.filename
+
+# ============================================================
+# SNS
+# ============================================================
+
+# 投稿（タイムライン。返信も投稿として保存する）
+class Post(models.Model):
+    # 投稿者
+    author = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='posts')
+    # 本文
+    body = models.TextField(max_length=1000)
+    # 返信先の投稿（空なら最初の投稿）
+    parent = models.ForeignKey('self', on_delete=models.PROTECT, null=True, blank=True, related_name='replies')
+    # 投稿日時
+    created_at = models.DateTimeField(auto_now_add=True)
+    # 編集日時（空なら未編集）
+    edited_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # 削除フラグ
+    is_deleted = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f'{self.author.name}: {self.body[:20]}'
+
+
+# いいね（取り消したら行ごと削除する。論理削除の例外）
+class Like(models.Model):
+    # 投稿
+    post = models.ForeignKey(Post, on_delete=models.PROTECT, related_name='likes')
+    # いいねした従業員
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT)
+    # いいねした日時
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            # 同じ人が同じ投稿に2回いいねできない
+            models.UniqueConstraint(fields=['post', 'employee'], name='unique_like'),
+        ]
+
+
+# メッセージ（1対1のトーク）
+class Message(models.Model):
+    # 送信者
+    sender = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='sent_messages')
+    # 受信者
+    receiver = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='received_messages')
+    # 本文
+    body = models.TextField(max_length=1000)
+    # 送信日時
+    created_at = models.DateTimeField(auto_now_add=True)
+    # 編集日時（空なら未編集）
+    edited_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # 既読日時（空なら未読）
+    read_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # 削除フラグ（送信の取り消し）
+    is_deleted = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f'{self.sender.name} → {self.receiver.name}: {self.body[:20]}'

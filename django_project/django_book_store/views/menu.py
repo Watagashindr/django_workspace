@@ -38,6 +38,10 @@ MENU = [
         ('役職一覧', 'role_list'),
         ('役職登録', 'role_create'),
     ]),
+    ('SNS', 'sns_use', [
+        ('タイムライン', 'timeline'),
+        ('トーク', 'talk_list'),
+    ]),
 ]
 
 

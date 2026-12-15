@@ -55,8 +55,12 @@ def role_edit(request, pk):
         action = request.POST.get('action')
 
         if action == 'save' and form.is_valid():
-            form.save()
-            return redirect('role_list')
+            try:
+                services.check_self_permission_change(request.employee, role, form.cleaned_data['permissions'])
+                form.save()
+                return redirect('role_list')
+            except services.ServiceError as e:
+                msg = str(e)
 
         if action == 'delete':
             try:

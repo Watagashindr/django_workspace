@@ -1,0 +1,47 @@
+{# 投稿の一覧を表示し、返信があれば自分自身を読み込んで1段下げて表示する（再帰） #}
+{% for post in posts %}
+<div class="post" id="post-{{ post.pk }}">
+    {% if post.is_deleted %}
+        <p class="post-deleted">この投稿は削除されました</p>
+    {% else %}
+        <div class="post-head">
+            <strong>{{ post.author_name }}</strong>
+            <span class="post-time">
+                {{ post.created_at|date:"Y-m-d H:i" }}{% if post.edited_at %}（編集済み）{% endif %}
+            </span>
+        </div>
+        <p class="post-body">{{ post.body|linebreaksbr }}</p>
+        <div class="post-actions">
+            <form method="post" action="{% url 'post_like' post.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="like-button">
+                    {% if post.pk in liked_ids %}♥{% else %}♡{% endif %} {{ post.like_count }}
+                </button>
+            </form>
+            {% if post.author_id == current_employee.pk %}
+                <a href="{% url 'post_edit' post.pk %}">編集</a>
+            {% endif %}
+            {% if post.author_id == current_employee.pk or can_manage %}
+                <form method="post" action="{% url 'post_delete' post.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" value="delete" onclick="return confirm('この投稿を削除しますか？');">削除</button>
+                </form>
+            {% endif %}
+        </div>
+        <details class="reply-box">
+            <summary>返信する</summary>
+            <form method="post" action="{% url 'post_reply' post.pk %}">
+                {% csrf_token %}
+                <textarea name="body" rows="2" maxlength="1000" required></textarea>
+                <button type="submit">返信</button>
+            </form>
+        </details>
+    {% endif %}
+
+    {% if post.children %}
+        <div class="replies">
+            {% include "django_book_store/post_tree.html" with posts=post.children %}
+        </div>
+    {% endif %}
+</div>
+{% endfor %}

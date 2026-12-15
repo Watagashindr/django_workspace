@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'talk_list' %}">← トーク一覧</a></p>
+
+    <div class="chat">
+        {% for m in messages_list %}
+            {# 日付が変わったところに日付を表示する #}
+            {% ifchanged m.created_at|date:"Y-m-d" %}
+                <div class="chat-date">{{ m.created_at|date:"Y年n月j日" }}</div>
+            {% endifchanged %}
+
+            {% if m.sender_id == current_employee.pk %}
+            <div class="bubble-row mine">
+                {% if m.is_deleted %}
+                    <div class="bubble deleted">メッセージの送信が取り消されました</div>
+                {% else %}
+                    <div class="meta">
+                        {% if m.read_at %}既読<br>{% endif %}
+                        {{ m.created_at|date:"H:i" }}{% if m.edited_at %}<br>編集済み{% endif %}
+                        <br><a href="{% url 'message_edit' m.pk %}">編集</a>
+                        <form method="post" action="{% url 'message_delete' m.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="link-button"
+                                    onclick="return confirm('送信を取り消しますか？');">取消</button>
+                        </form>
+                    </div>
+                    <div class="bubble">{{ m.body|linebreaksbr }}</div>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="bubble-row theirs">
+                {% if m.is_deleted %}
+                    <div class="bubble deleted">メッセージの送信が取り消されました</div>
+                {% else %}
+                    <div class="bubble">{{ m.body|linebreaksbr }}</div>
+                    <div class="meta">
+                        {{ m.created_at|date:"H:i" }}{% if m.edited_at %}<br>編集済み{% endif %}
+                    </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        {% empty %}
+            <p class="chat-date">メッセージを送ってトークを始めましょう。</p>
+        {% endfor %}
+        <div id="bottom"></div>
+    </div>
+
+    <form method="post" class="chat-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {{ form.body }}
+        <button type="submit">送信</button>
+    </form>
+{% endblock %}

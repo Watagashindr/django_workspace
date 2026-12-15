@@ -1,18 +1,23 @@
 <!DOCTYPE html>
 {% load static %}
-<html lang="ja">
+<html lang="ja" data-theme="{{ theme }}">
 <head>
     <meta charset="UTF-8">
     <link rel="stylesheet" href="{% static 'django_book_store/css/style.css' %}">
     <title>{% block title %}販売管理システム{% endblock %}</title>
 </head>
-<body{% if background_url %} style="background-image: url('{{ background_url }}'); background-size: cover; background-attachment: fixed;"{% endif %}>
+<body{% if background_url %} class="has-wallpaper" style="background-image: url('{{ background_url }}');"{% endif %}>
 
     {% if current_employee %}
     <nav>
         <a href="{% url 'home' %}">HOME</a>
         <a href="{% url 'menu' %}">メニュー</a>
-        <span>{{ current_employee.name }} さん</span>
+        {% if can_sns %}
+            <a href="{% url 'timeline' %}">タイムライン</a>
+            <a href="{% url 'talk_list' %}">トーク{% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}</a>
+        {% endif %}
+        <span class="nav-user">{{ current_employee.name }} さん</span>
+        <a href="{% url 'account_settings' %}">設定</a>
         <a href="{% url 'logout' %}">ログアウト</a>
     </nav>
     {% endif %}

@@ -1,8 +1,8 @@
 from django.urls import path
 
 from .views import (
-    employee, home, login, menu, order, order_detail,
-    order_entry, product, role, stock, store, summary,
+    account, employee, home, login, media, menu, order, order_detail,
+    order_entry, product, role, sns, stock, store, summary,
 )
 
 urlpatterns = [
@@ -55,4 +55,21 @@ urlpatterns = [
     path('role/', role.role_list, name='role_list'),
     path('role/create/', role.role_create, name='role_create'),
     path('role/<int:pk>/', role.role_edit, name='role_edit'),
+
+    # アカウント設定・画像
+    path('account/', account.account_settings, name='account_settings'),
+    path('media/<int:pk>/', media.media_file, name='media_file'),
+
+    # SNS：タイムライン
+    path('sns/', sns.timeline, name='timeline'),
+    path('sns/post/<int:pk>/reply/', sns.post_reply, name='post_reply'),
+    path('sns/post/<int:pk>/edit/', sns.post_edit, name='post_edit'),
+    path('sns/post/<int:pk>/delete/', sns.post_delete, name='post_delete'),
+    path('sns/post/<int:pk>/like/', sns.post_like, name='post_like'),
+
+    # SNS：トーク
+    path('talk/', sns.talk_list, name='talk_list'),
+    path('talk/message/<int:pk>/edit/', sns.message_edit, name='message_edit'),
+    path('talk/message/<int:pk>/delete/', sns.message_delete, name='message_delete'),
+    path('talk/<str:employee_no>/', sns.talk_room, name='talk_room'),
 ]

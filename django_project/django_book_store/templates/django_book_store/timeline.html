@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <form method="post" class="post-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">投稿</button>
+    </form>
+
+    <div class="timeline">
+        {% include "django_book_store/post_tree.html" with posts=posts %}
+        {% if not posts %}<p>まだ投稿はありません。</p>{% endif %}
+    </div>
+{% endblock %}

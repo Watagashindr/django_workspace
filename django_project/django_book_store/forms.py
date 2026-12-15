@@ -1,7 +1,8 @@
+from pathlib import Path
+
 from django import forms
 
-from .models import Employee, Order, OrderDetail, Product, Role, StockHistory, Store
-
+from .models import AccountSetting, Employee, Order, OrderDetail, Product, Role, StockHistory, Store
 
 # 日付の入力欄（ブラウザのカレンダーで選べる形式）
 DATE_WIDGET = forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'})
@@ -51,12 +52,11 @@ class EmployeeForm(forms.ModelForm):
 
     class Meta:
         model = Employee
-        fields = ['employee_no', 'name', 'role', 'background_image']
+        fields = ['employee_no', 'name', 'role']
         labels = {
             'employee_no': '従業員番号',
             'name': '従業員名',
             'role': '役職',
-            'background_image': '背景画像ファイル名',
         }
 
     def __init__(self, *args, **kwargs):
@@ -158,6 +158,17 @@ class OrderForm(forms.ModelForm):
 
         return cleaned_data
 
+# 受注（設定画面の変更用。担当者も変更できる）
+class OrderEditForm(OrderForm):
+    class Meta(OrderForm.Meta):
+        fields = ['store', 'employee', 'order_date', 'ship_date', 'delivery_date']
+        labels = {**OrderForm.Meta.labels, 'employee': '担当'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 担当者の選択肢から削除済みを外す
+        self.fields['employee'].queryset = Employee.objects.filter(is_deleted=False)
+
 
 # 受注明細（受注は URL から、単価・金額は自動）
 class OrderDetailForm(forms.ModelForm):
@@ -197,6 +208,26 @@ class StockEntryForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['product'].queryset = Product.objects.filter(is_deleted=False)
 
+# 返品（返品元の受注を選べる。任意）
+class StockReturnForm(StockEntryForm):
+    order = forms.ModelChoiceField(
+        label='返品元の受注',
+        queryset=Order.objects.none(),
+        required=False,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 返品できるのは、出荷済みの受注だけ
+        self.fields['order'].queryset = (
+            Order.objects
+            .filter(is_deleted=False, status=Order.Status.SHIPPED)
+            .select_related('store')
+            .order_by('-order_no')
+        )
+        # 選択肢の表示を「受注番号 書店名」にする
+        self.fields['order'].label_from_instance = lambda order: f'{order.order_no} {order.store.name}'
+
 
 # ============================================================
 # 集計
@@ -224,3 +255,73 @@ class ProductSummaryForm(forms.Form):
             return Store.objects.get(code=code)
         except Store.DoesNotExist:
             raise forms.ValidationError('この書店コードは存在しません。')
+
+
+# ============================================================
+# アカウント設定
+# ============================================================
+
+# 用意した壁紙を置くフォルダ
+WALLPAPER_DIR = Path(__file__).resolve().parent / 'static' / 'django_book_store' / 'img' / 'wallpapers'
+IMAGE_SUFFIXES = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+
+
+# フォルダにある壁紙の一覧を、選択肢の形にする
+def wallpaper_choices():
+    files = []
+    if WALLPAPER_DIR.exists():
+        files = sorted(p.name for p in WALLPAPER_DIR.iterdir() if p.suffix.lower() in IMAGE_SUFFIXES)
+    return [('', 'なし')] + [(name, name) for name in files]
+
+
+class AccountSettingForm(forms.ModelForm):
+    # アップロードする壁紙（DBの列ではない）
+    upload = forms.FileField(label='壁紙をアップロード', required=False)
+    # アップロードした壁紙をやめる
+    remove_upload = forms.BooleanField(label='アップロードした壁紙を使わない', required=False)
+
+    class Meta:
+        model = AccountSetting
+        fields = ['display_name', 'bio', 'theme', 'wallpaper_preset']
+        labels = {
+            'display_name': '表示名',
+            'bio': '自己紹介',
+            'theme': 'テーマ',
+        }
+        widgets = {'bio': forms.Textarea(attrs={'rows': 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 用意した壁紙は、フォルダの中身から選択肢を作る
+        self.fields['wallpaper_preset'] = forms.ChoiceField(
+            label='用意した壁紙',
+            choices=wallpaper_choices(),
+            required=False,
+        )
+        self.fields['display_name'].help_text = '空欄なら従業員名を表示します。'
+
+
+# パスワード変更
+class PasswordChangeForm(forms.Form):
+    current_password = forms.CharField(label='今のパスワード', max_length=6, widget=forms.PasswordInput)
+    new_password = forms.CharField(label='新しいパスワード', max_length=6, widget=forms.PasswordInput)
+    new_password_confirm = forms.CharField(label='新しいパスワード（確認）', max_length=6, widget=forms.PasswordInput)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get('new_password') != cleaned_data.get('new_password_confirm'):
+            self.add_error('new_password_confirm', '新しいパスワードが一致しません。')
+        return cleaned_data
+
+
+# ============================================================
+# SNS
+# ============================================================
+
+# 投稿・返信・メッセージの本文
+class BodyForm(forms.Form):
+    body = forms.CharField(
+        label='',
+        max_length=1000,
+        widget=forms.Textarea(attrs={'rows': 3, 'placeholder': 'メッセージを入力'}),
+    )

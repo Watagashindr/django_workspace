@@ -12,6 +12,7 @@
         <tr><th>出荷予定日</th><td>{{ order.ship_date|date:"Y-m-d" }}</td></tr>
         <tr><th>状態</th><td>{{ order.get_status_display }}</td></tr>
         <tr><th>合計金額</th><td>{{ order.total_amount }}円（{{ order.detail_count }}件）</td></tr>
+        <tr><th>割引率</th><td>{{ order.discount_rate }}%</td></tr>
     </table>
 
     {% if readonly %}
@@ -26,7 +27,7 @@
             <th>商品書籍名</th>
             <th>受注時単価</th>
             <th>受注数量</th>
-            <th>受注金額</th>
+            <th>受注金額(割引後)</th>
             <th></th>
         </tr>
         {% for detail in details %}

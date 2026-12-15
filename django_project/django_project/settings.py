@@ -80,8 +80,16 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
-    }
+    },
+    # 画像ファイル専用のDB
+    'media': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'media.sqlite3',
+    },
 }
+
+# モデルごとに、どのDBを使うかを決めるクラス
+DATABASE_ROUTERS = ['django_book_store.routers.MediaRouter']
 
 
 # Password validation

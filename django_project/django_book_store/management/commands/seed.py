@@ -12,6 +12,8 @@ PERMISSIONS = [
     ('summary_view', '集計閲覧'),
     ('employee_manage', '従業員管理'),
     ('role_manage', '役職管理'),
+    ('sns_use', 'SNS利用'),
+    ('sns_manage', 'SNS管理'),
 ]
 
 

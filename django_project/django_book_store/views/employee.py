@@ -68,8 +68,12 @@ def employee_edit(request, employee_no):
         action = request.POST.get('action')
 
         if action == 'save' and form.is_valid():
-            form.save()
-            return redirect('employee_list')
+            try:
+                services.check_self_role_change(request.employee, employee, form.cleaned_data['role'])
+                form.save()
+                return redirect('employee_list')
+            except services.ServiceError as e:
+                msg = str(e)
 
         if action == 'delete':
             if employee.pk == request.employee.pk:

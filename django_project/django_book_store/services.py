@@ -3,9 +3,14 @@ from django.db.models import Count, Sum
 from django.utils import timezone
 
 from .models import (
+    AccountSetting,
+    Like,
+    MediaFile,
+    Message,
     Order,
     OrderDetail,
     OrderNumbering,
+    Post,
     Product,
     StockHistory,
     StoreNumbering,
@@ -23,6 +28,11 @@ class ServiceError(Exception):
 # ============================================================
 # 採番
 # ============================================================
+
+# 明細の金額を計算する（割引後、1円未満切り捨て）
+def calc_amount(unit_price, quantity, discount_rate):
+    return unit_price * quantity * (100 - discount_rate) // 100
+
 
 # 採番テーブルの番号を1つ進めて返す
 def _next_number(numbering_model):
@@ -48,6 +58,7 @@ def create_order(order, employee):
     number = _next_number(OrderNumbering)
     order.order_no = f'{number:06d}'
     order.employee = employee
+    order.discount_rate = order.store.discount_rate   # ← 追加
     order.save()
     return order
 
@@ -64,12 +75,23 @@ def _check_order_editable(order):
         raise ServiceError('出荷済みの受注は変更・削除できません。')
 
 
-# 受注の内容（書店・日付）を変更する
+# 受注の内容（書店・担当・日付）を変更する
 @transaction.atomic
 def update_order(order):
     current = Order.objects.select_for_update().get(pk=order.pk)
     _check_order_editable(current)
+
+    store_changed = current.store_id != order.store_id
+    if store_changed:
+        order.discount_rate = order.store.discount_rate
     order.save()
+
+    # 書店が変わったら、新しい割引率で全明細の金額を計算し直す
+    if store_changed:
+        for detail in order.details.filter(is_deleted=False):
+            detail.amount = calc_amount(detail.unit_price, detail.quantity, order.discount_rate)
+            detail.save(update_fields=['amount'])
+        update_order_summary(order)
     return order
 
 
@@ -115,7 +137,7 @@ def add_order_detail(order, detail, employee):
 
     detail.order = order
     detail.unit_price = detail.product.price
-    detail.amount = detail.unit_price * detail.quantity
+    detail.amount = calc_amount(detail.unit_price, detail.quantity, order.discount_rate)
     detail.save()
 
     update_order_summary(order)
@@ -138,7 +160,7 @@ def update_order_detail(detail, employee):
         _move_stock(detail.product, Kind.RELEASE, -diff, order, employee)
 
     # 単価は受注時のまま、金額だけ計算し直す
-    detail.amount = detail.unit_price * detail.quantity
+    detail.amount = calc_amount(detail.unit_price, detail.quantity, order.discount_rate)
     detail.save()
 
     update_order_summary(order)
@@ -243,11 +265,14 @@ def receive_stock(product, quantity, employee, note=''):
     _move_stock(product, Kind.RECEIVE, quantity, employee=employee, note=note)
 
 
-# 返品
+# 返品（返品元の受注は任意。選んだ場合は、その受注に含まれる商品か確認する）
 @transaction.atomic
 def return_stock(product, quantity, employee, note='', order=None):
     if quantity <= 0:
         raise ServiceError('冊数は1以上で入力してください。')
+    if order is not None:
+        if not order.details.filter(product=product, is_deleted=False).exists():
+            raise ServiceError('選んだ受注に、この商品は含まれていません。')
     _move_stock(product, Kind.RETURN, quantity, order=order, employee=employee, note=note)
 
 
@@ -338,3 +363,160 @@ def delete_role(role):
         raise ServiceError('この役職の従業員がいるため削除できません。')
     role.is_deleted = True
     role.save(update_fields=['is_deleted'])
+
+# ============================================================
+# 役職管理の権限を自分から外す変更を防ぐ（誰も役職を管理できなくなる事故の防止）
+# ============================================================
+
+# 自分の役職を、役職管理の権限がない役職に変えようとしていないか
+def check_self_role_change(login_employee, target_employee, new_role):
+    if target_employee.pk != login_employee.pk:
+        return
+    if new_role is None or not new_role.has_permission('role_manage'):
+        raise ServiceError('自分の役職を、「役職管理」の権限がない役職には変更できません。')
+
+
+# 自分の役職から、役職管理の権限を外そうとしていないか
+def check_self_permission_change(login_employee, role, new_permissions):
+    if login_employee.role_id != role.pk:
+        return
+    if not any(permission.code == 'role_manage' for permission in new_permissions):
+        raise ServiceError('自分の役職から「役職管理」の権限は外せません。')    
+
+
+
+
+# ============================================================
+# アカウント設定
+# ============================================================
+
+# アカウント設定を取得する（まだなければ作る）
+def get_setting(employee):
+    setting, _ = AccountSetting.objects.get_or_create(employee=employee)
+    return setting
+
+
+# ファイルの先頭のバイト列から、画像の形式を判定する（画像でなければ None）
+def _detect_image_type(head):
+    if head.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if head.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if head.startswith(b'GIF8'):
+        return 'image/gif'
+    if head[:4] == b'RIFF' and head[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
+
+# アカウント設定を保存する（壁紙のアップロード・解除も行う）
+def save_account_setting(setting, uploaded_file=None, remove_upload=False):
+    old_file_id = setting.wallpaper_file_id
+
+    if uploaded_file is not None:
+        data = uploaded_file.read()
+        content_type = _detect_image_type(data[:12])
+        if content_type is None:
+            raise ServiceError('画像ファイル（jpg・png・gif・webp）を選んでください。')
+        media = MediaFile.objects.create(data=data, content_type=content_type, filename=uploaded_file.name)
+        setting.wallpaper_file_id = media.pk
+    elif remove_upload:
+        setting.wallpaper_file_id = None
+
+    setting.save()
+
+    # 使わなくなった画像は media DB から消す（画像ファイルは論理削除の例外）
+    if old_file_id and old_file_id != setting.wallpaper_file_id:
+        MediaFile.objects.filter(pk=old_file_id).delete()
+
+
+# 自分のパスワードを変更する
+def change_password(employee, current_password, new_password):
+    if not employee.check_password(current_password):
+        raise ServiceError('今のパスワードが違います。')
+    employee.set_password(new_password)
+    employee.save(update_fields=['password'])
+
+
+# ============================================================
+# SNS：タイムライン
+# ============================================================
+
+def create_post(author, body, parent=None):
+    if parent is not None and parent.is_deleted:
+        raise ServiceError('削除された投稿には返信できません。')
+    return Post.objects.create(author=author, body=body, parent=parent)
+
+
+def edit_post(post, employee, body):
+    if post.is_deleted:
+        raise ServiceError('この投稿は削除されています。')
+    if post.author_id != employee.pk:
+        raise ServiceError('自分の投稿だけ編集できます。')
+    post.body = body
+    post.edited_at = timezone.now()
+    post.save(update_fields=['body', 'edited_at'])
+
+
+# 自分の投稿か、SNS管理の権限があれば削除できる
+def delete_post(post, employee):
+    if post.author_id != employee.pk and not employee.has_permission('sns_manage'):
+        raise ServiceError('この投稿を削除する権限がありません。')
+    post.is_deleted = True
+    post.save(update_fields=['is_deleted'])
+
+
+# いいねを付ける・外す（付けたら True、外したら False を返す）
+def toggle_like(post, employee):
+    if post.is_deleted:
+        raise ServiceError('この投稿は削除されています。')
+    like = Like.objects.filter(post=post, employee=employee).first()
+    if like is not None:
+        like.delete()
+        return False
+    Like.objects.create(post=post, employee=employee)
+    return True
+
+
+# ============================================================
+# SNS：トーク（1対1のメッセージ）
+# ============================================================
+
+def send_message(sender, receiver, body):
+    if receiver.pk == sender.pk:
+        raise ServiceError('自分にはメッセージを送れません。')
+    if receiver.is_deleted:
+        raise ServiceError('この従業員にはメッセージを送れません。')
+    return Message.objects.create(sender=sender, receiver=receiver, body=body)
+
+
+def edit_message(message, employee, body):
+    if message.is_deleted:
+        raise ServiceError('このメッセージは取り消されています。')
+    if message.sender_id != employee.pk:
+        raise ServiceError('自分のメッセージだけ編集できます。')
+    message.body = body
+    message.edited_at = timezone.now()
+    message.save(update_fields=['body', 'edited_at'])
+
+
+def delete_message(message, employee):
+    if message.sender_id != employee.pk:
+        raise ServiceError('自分のメッセージだけ取り消せます。')
+    message.is_deleted = True
+    message.save(update_fields=['is_deleted'])
+
+
+# 相手から届いた未読のメッセージを、まとめて既読にする
+def mark_read(me, partner):
+    Message.objects.filter(
+        sender=partner,
+        receiver=me,
+        read_at__isnull=True,
+        is_deleted=False,
+    ).update(read_at=timezone.now())
+
+
+# 自分あての未読メッセージの件数
+def unread_count(employee):
+    return Message.objects.filter(receiver=employee, read_at__isnull=True, is_deleted=False).count()

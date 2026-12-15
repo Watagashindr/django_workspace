@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ title }}
+{% endblock %}
+
+{% block content %}
+    <ul class="talk-list">
+        {% for row in rows %}
+        <li>
+            <a href="{% url 'talk_room' row.employee.employee_no %}">
+                <span class="talk-name">{{ row.name }}</span>
+                {% if row.unread %}<span class="badge">{{ row.unread }}</span>{% endif %}
+                <span class="talk-last">
+                    {% if row.last_message %}
+                        {% if row.last_message.is_deleted %}メッセージの送信が取り消されました
+                        {% else %}{{ row.last_message.body|truncatechars:30 }}{% endif %}
+                        <small>{{ row.last_message.created_at|date:"m/d H:i" }}</small>
+                    {% else %}
+                        まだメッセージはありません
+                    {% endif %}
+                </span>
+            </a>
+        </li>
+        {% empty %}
+        <li>トークできる相手がいません。</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

@@ -1,148 +1,466 @@
-* {
+/* ============================================================
+   テーマ（色の変数）
+   ============================================================ */
 
-    margin: 0;
-
+/* 白（基本の色） */
+:root,
+[data-theme="white"] {
+    --bg: #f4f5f7;
+    --surface: rgba(255, 255, 255, 0.94);
+    --surface-solid: #ffffff;
+    --text: #222222;
+    --sub: #777777;
+    --border: #ccd3db;
+    --th-bg: #e8eef4;
+    --accent: #2f5d8a;
+    --accent-hover: #24496d;
+    --danger: #b03a2e;
+    --bubble-mine: #8de055;
+    --bubble-mine-text: #111111;
+    --bubble-theirs: #ffffff;
+    --chat-bg: #8ca8c9;
 }
 
-html,body {
-
-    margin:0;
-    min-height:100%;
+/* グレー */
+[data-theme="gray"] {
+    --bg: #d9dadc;
+    --surface: rgba(236, 237, 239, 0.94);
+    --surface-solid: #ecedef;
+    --text: #222222;
+    --sub: #666666;
+    --border: #b5b8bd;
+    --th-bg: #d0d3d8;
+    --accent: #555a62;
+    --accent-hover: #3f434a;
+    --bubble-theirs: #f6f6f6;
+    --chat-bg: #a9adb3;
 }
- 
+
+/* 黒 */
+[data-theme="black"] {
+    --bg: #111214;
+    --surface: rgba(30, 31, 34, 0.94);
+    --surface-solid: #1e1f22;
+    --text: #e6e6e6;
+    --sub: #9a9a9a;
+    --border: #3a3c40;
+    --th-bg: #2a2c30;
+    --accent: #5b8fc7;
+    --accent-hover: #7aa7d8;
+    --danger: #d9584b;
+    --bubble-mine: #4a9a2f;
+    --bubble-mine-text: #ffffff;
+    --bubble-theirs: #2e3034;
+    --chat-bg: #1a1c20;
+}
+
+/* OS標準：OSがダークモードなら黒と同じ色にする */
+@media (prefers-color-scheme: dark) {
+    [data-theme="os"] {
+        --bg: #111214;
+        --surface: rgba(30, 31, 34, 0.94);
+        --surface-solid: #1e1f22;
+        --text: #e6e6e6;
+        --sub: #9a9a9a;
+        --border: #3a3c40;
+        --th-bg: #2a2c30;
+        --accent: #5b8fc7;
+        --accent-hover: #7aa7d8;
+        --danger: #d9584b;
+        --bubble-mine: #4a9a2f;
+        --bubble-mine-text: #ffffff;
+        --bubble-theirs: #2e3034;
+        --chat-bg: #1a1c20;
+    }
+}
+
+/* ============================================================
+   全体
+   ============================================================ */
 body {
-
-    color: #666;
-
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    font-size: 1rem;
-
+    margin: 0;
+    font-family: "Meiryo UI", "Yu Gothic UI", sans-serif;
+    font-size: 15px;
+    color: var(--text);
+    background-color: var(--bg);
 }
 
-header {
+/* 壁紙があるとき：画面いっぱいに表示し、スクロールしても動かさない */
+body.has-wallpaper {
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}
 
-    background-color: aqua;
+/* 壁紙があっても文字が読めるように、本文の背景を塗る */
+header,
+main,
+footer {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    background-color: var(--surface);
+}
 
+h1 {
+    font-size: 22px;
+    margin: 8px 0;
+}
+
+h2 {
+    font-size: 17px;
+    margin: 20px 0 8px;
+    padding-left: 8px;
+    border-left: 4px solid var(--accent);
 }
 
 footer {
-    margin-top: auto;
+    color: var(--sub);
+    font-size: 12px;
     text-align: center;
-    font-size: 2rem;
-    color: rgb(34, 34, 34)
 }
- 
-main {
 
-    background-color: white;
-    flex: 1;
-
+a {
+    color: var(--accent);
 }
- 
-ul li {
 
-    list-style-type: none;
-
+.disabled {
+    color: var(--sub);
+    opacity: 0.6;
+    cursor: not-allowed;
 }
- 
-#contens_title {
 
-    text-align: center;
-
-}
- 
-#contents {
-
-    width: 100%;
-
+/* ============================================================
+   ナビゲーション
+   ============================================================ */
+nav {
     display: flex;
-
-    justify-content: flex-start;
-
-}
- 
-#navi {
-
-    width: 35%;
-
-}
- 
-#main_contens {
-
-    width: 65%;
-
-}
- 
-h1 {
-
-    margin: 0;
-
-    text-align: center;
-
-    font-size: 2rem;
-
-}
- 
-h5 {
-
-    text-align: right;
-
-}
- 
-#navi li {
-
-    text-align: center;
-
-    width: 11rem;
-
-    margin-bottom: 1rem;
-
-    background-color: #eee;
-
-    border: #666 1px solid;
-
-    border-radius: 3px;
-
+    gap: 20px;
+    align-items: center;
+    padding: 10px 24px;
+    background-color: var(--accent);
 }
 
-#navi li:hover {
-
-    background-color: #ddd;
-
-}
- 
-#navi li a {
-
-    font-size: small;
-
-    display: block;
-
+nav a,
+nav span {
+    color: #ffffff;
     text-decoration: none;
-
-    color: #333;
-
 }
- 
-.btn {
 
-    width: 12rem;
-
-    margin-bottom: 1em;
-
+nav a:hover {
+    text-decoration: underline;
 }
- 
+
+/* ユーザー名から右を右端に寄せる */
+.nav-user {
+    margin-left: auto;
+}
+
+/* 未読件数のバッジ */
+.badge {
+    display: inline-block;
+    min-width: 18px;
+    margin-left: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 18px;
+    text-align: center;
+    color: #ffffff;
+    background-color: var(--danger);
+    border-radius: 9px;
+}
+
+/* ============================================================
+   表
+   ============================================================ */
 table {
-
-    margin-bottom: 1rem;
-
+    border-collapse: collapse;
+    margin: 8px 0 16px;
+    background-color: var(--surface-solid);
 }
- 
-#message {
 
-    color: red;
-
+th,
+td {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
 }
- 
 
+th {
+    background-color: var(--th-bg);
+    white-space: nowrap;
+}
+
+/* ============================================================
+   フォーム
+   ============================================================ */
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="date"],
+select,
+textarea {
+    padding: 4px 6px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text);
+    background-color: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+}
+
+textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+button {
+    padding: 6px 16px;
+    margin: 4px 4px 4px 0;
+    font-size: 14px;
+    color: #ffffff;
+    background-color: var(--accent);
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: var(--accent-hover);
+}
+
+/* 削除・キャンセル系のボタン */
+button[value="delete"],
+button[value="cancel"] {
+    background-color: var(--danger);
+}
+
+/* 押せないボタン */
+button:disabled {
+    background-color: #999999;
+    cursor: not-allowed;
+}
+
+/* 文字だけのボタン（トークの「取消」など） */
+.link-button,
+.like-button {
+    padding: 0;
+    margin: 0;
+    color: var(--accent);
+    background: none;
+    font-size: 13px;
+}
+
+.link-button:hover,
+.like-button:hover {
+    background: none;
+    text-decoration: underline;
+}
+
+.errorlist {
+    margin: 4px 0;
+    padding-left: 18px;
+    color: var(--danger);
+}
+
+ul#id_permissions {
+    list-style: none;
+    padding-left: 0;
+}
+
+section ul {
+    padding-left: 20px;
+}
+
+section li {
+    margin: 4px 0;
+}
+
+/* ============================================================
+   タイムライン
+   ============================================================ */
+.post-form {
+    margin-bottom: 16px;
+}
+
+.post {
+    margin: 10px 0;
+    padding: 10px 12px;
+    background-color: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+/* 返信は1段ずつ右にずらし、左に線を引く */
+.replies {
+    margin-left: 16px;
+    padding-left: 10px;
+    border-left: 2px solid var(--border);
+}
+
+.replies .post {
+    border: none;
+    padding: 6px 0;
+}
+
+.post-time {
+    margin-left: 8px;
+    font-size: 12px;
+    color: var(--sub);
+}
+
+.post-body {
+    margin: 6px 0;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.post-deleted {
+    margin: 0;
+    color: var(--sub);
+    font-style: italic;
+}
+
+.post-actions {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    font-size: 13px;
+}
+
+.post-actions form {
+    margin: 0;
+}
+
+.reply-box summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--accent);
+}
+
+/* ============================================================
+   トーク一覧
+   ============================================================ */
+.talk-list {
+    list-style: none;
+    padding: 0;
+}
+
+.talk-list li {
+    border-bottom: 1px solid var(--border);
+}
+
+.talk-list a {
+    display: block;
+    padding: 10px 6px;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.talk-list a:hover {
+    background-color: var(--th-bg);
+}
+
+.talk-name {
+    font-weight: bold;
+}
+
+.talk-last {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--sub);
+}
+
+/* ============================================================
+   トーク画面（LINE風の吹き出し）
+   ============================================================ */
+.chat {
+    padding: 12px;
+    max-height: 60vh;
+    overflow-y: auto;
+    background-color: var(--chat-bg);
+    border-radius: 8px;
+}
+
+.chat-date {
+    margin: 10px auto;
+    width: fit-content;
+    padding: 2px 10px;
+    font-size: 12px;
+    color: #ffffff;
+    background-color: rgba(0, 0, 0, 0.25);
+    border-radius: 10px;
+}
+
+.bubble-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    margin: 6px 0;
+}
+
+/* 自分のメッセージは右寄せ */
+.bubble-row.mine {
+    justify-content: flex-end;
+}
+
+.bubble {
+    max-width: 60%;
+    padding: 8px 12px;
+    border-radius: 16px;
+    word-break: break-word;
+}
+
+.bubble-row.mine .bubble {
+    color: var(--bubble-mine-text);
+    background-color: var(--bubble-mine);
+    border-bottom-right-radius: 4px;
+}
+
+.bubble-row.theirs .bubble {
+    color: var(--text);
+    background-color: var(--bubble-theirs);
+    border-bottom-left-radius: 4px;
+}
+
+.bubble.deleted {
+    font-size: 12px;
+    font-style: italic;
+    color: var(--sub);
+    background-color: rgba(255, 255, 255, 0.4);
+}
+
+/* 既読・時刻・編集リンク */
+.meta {
+    font-size: 11px;
+    line-height: 1.3;
+    color: #f0f0f0;
+}
+
+.bubble-row.mine .meta {
+    text-align: right;
+}
+
+.meta a,
+.meta .link-button {
+    font-size: 11px;
+    color: #f0f0f0;
+}
+
+.meta form {
+    display: inline;
+    margin: 0;
+}
+
+.chat-form {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    margin-top: 10px;
+}
+
+.chat-form textarea {
+    flex: 1;
+}

@@ -5,28 +5,32 @@ from django.urls import reverse
 
 from .. import services
 from ..decorators import login_required, permission_required
-from ..forms import StockEntryForm
+from ..forms import StockEntryForm, StockReturnForm
 from ..models import StockHistory
 
 # この画面群に必要な権限
 PERMISSION = 'stock_manage'
 
 
-# 入庫・返品・調整の共通処理（呼ぶ services の関数だけが違う）
-def _stock_entry(request, title, url_name, service_func, msg):
-    form = StockEntryForm(request.POST or None)
+# 入庫・返品・調整の共通処理（呼ぶ services の関数と、使うフォームが違う）
+def _stock_entry(request, title, url_name, service_func, msg, form_class=StockEntryForm):
+    form = form_class(request.POST or None)
 
     if request.method == 'POST' and form.is_valid():
+        # 返品フォームのときだけ、返品元の受注も渡す
+        extra = {}
+        if 'order' in form.cleaned_data:
+            extra['order'] = form.cleaned_data['order']
         try:
             service_func(
                 form.cleaned_data['product'],
                 form.cleaned_data['quantity'],
                 request.employee,
                 form.cleaned_data['note'],
+                **extra,
             )
             return redirect('stock_history')
         except services.ServiceError as e:
-            # 業務ルール違反のメッセージをフォームの上部に表示する
             form.add_error(None, str(e))
 
     params = {
@@ -55,7 +59,8 @@ def stock_receive(request):
 def stock_return(request):
     return _stock_entry(
         request, '返品', 'stock_return', services.return_stock,
-        '書店から返品された冊数を登録します。返品元の書店などは備考に書いてください。',
+        '書店から返品された冊数を登録します。返品元の受注が分かる場合は選んでください。',
+        form_class=StockReturnForm,
     )
 
 
