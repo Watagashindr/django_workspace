@@ -37,6 +37,62 @@ def _sns_members():
     )
 
 
+# HOMEなどで使う：最新の投稿（返信を除く）を指定件数だけ取得する
+def recent_posts(limit=5):
+    posts = list(
+        Post.objects
+        .filter(parent__isnull=True, is_deleted=False)
+        .select_related('author')
+        .annotate(
+            like_count=Count('likes', distinct=True),
+            reply_count=Count('replies', filter=Q(replies__is_deleted=False), distinct=True),
+        )
+        .order_by('-created_at')[:limit]
+    )
+    names = _display_names({post.author for post in posts})
+    for post in posts:
+        post.author_name = names[post.author_id]
+    return posts
+
+
+# トーク一覧と HOME で使う：相手ごとの最後のメッセージと未読件数
+def talk_rows(me):
+    members = list(_sns_members().exclude(pk=me.pk))
+    names = _display_names(members)
+
+    my_messages = Message.objects.filter(Q(sender=me) | Q(receiver=me))
+
+    last_times = {}
+    for row in my_messages.values('sender_id', 'receiver_id').annotate(last=Max('created_at')):
+        partner_id = row['receiver_id'] if row['sender_id'] == me.pk else row['sender_id']
+        if partner_id not in last_times or row['last'] > last_times[partner_id]:
+            last_times[partner_id] = row['last']
+
+    unread = dict(
+        my_messages.filter(receiver=me, read_at__isnull=True, is_deleted=False)
+        .values('sender_id')
+        .annotate(count=Count('id'))
+        .values_list('sender_id', 'count')
+    )
+
+    rows = []
+    for member in members:
+        last_message = (
+            my_messages.filter(Q(sender=member) | Q(receiver=member))
+            .order_by('-created_at')
+            .first()
+        )
+        rows.append({
+            'employee': member,
+            'name': names[member.pk],
+            'last_message': last_message,
+            'last_time': last_times.get(member.pk),
+            'unread': unread.get(member.pk, 0),
+        })
+
+    rows.sort(key=lambda r: (r['last_time'] is None, -(r['last_time'].timestamp()) if r['last_time'] else 0, r['employee'].employee_no))
+    return rows
+
 # ============================================================
 # タイムライン
 # ============================================================
@@ -73,6 +129,9 @@ def timeline(request):
     # 新しい投稿
     if request.method == 'POST' and form.is_valid():
         post = services.create_post(me, form.cleaned_data['body'])
+        # HOME から投稿したときは HOME に戻る
+        if request.POST.get('from') == 'home':
+            return redirect('home')
         return redirect(reverse('timeline') + f'#post-{post.pk}')
 
     posts = list(
@@ -165,48 +224,9 @@ def post_like(request, pk):
 @login_required
 @permission_required(PERMISSION)
 def talk_list(request):
-    me = request.employee
-    members = list(_sns_members().exclude(pk=me.pk))
-    names = _display_names(members)
-
-    my_messages = Message.objects.filter(Q(sender=me) | Q(receiver=me))
-
-    # 相手ごとの、最後のメッセージの日時
-    last_times = {}
-    for row in my_messages.values('sender_id', 'receiver_id').annotate(last=Max('created_at')):
-        partner_id = row['receiver_id'] if row['sender_id'] == me.pk else row['sender_id']
-        if partner_id not in last_times or row['last'] > last_times[partner_id]:
-            last_times[partner_id] = row['last']
-
-    # 相手ごとの、自分あての未読件数
-    unread = dict(
-        my_messages.filter(receiver=me, read_at__isnull=True, is_deleted=False)
-        .values('sender_id')
-        .annotate(count=Count('id'))
-        .values_list('sender_id', 'count')
-    )
-
-    rows = []
-    for member in members:
-        last_message = (
-            my_messages.filter(Q(sender=member) | Q(receiver=member))
-            .order_by('-created_at')
-            .first()
-        )
-        rows.append({
-            'employee': member,
-            'name': names[member.pk],
-            'last_message': last_message,
-            'last_time': last_times.get(member.pk),
-            'unread': unread.get(member.pk, 0),
-        })
-
-    # やり取りがある相手を新しい順に、まだない相手はそのあとに従業員番号順で
-    rows.sort(key=lambda r: (r['last_time'] is None, -(r['last_time'].timestamp()) if r['last_time'] else 0, r['employee'].employee_no))
-
     params = {
         'title': 'トーク',
-        'rows': rows,
+        'rows': talk_rows(request.employee),
     }
     return render(request, 'django_book_store/talk_list.html', params)
 

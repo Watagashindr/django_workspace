@@ -7,6 +7,7 @@
 {% block content %}
     <p>{{ current_employee.name }} さん、お疲れさまです。</p>
 
+    <h2>業務</h2>
     <ul>
         <li>
             {% if can_order %}<a href="{% url 'order_entry' %}">受注登録</a>
@@ -21,4 +22,61 @@
             {% else %}<span class="disabled">書店検索</span>{% endif %}
         </li>
     </ul>
+
+    {% if can_sns %}
+    <div class="home-grid">
+
+        {# タイムライン #}
+        <section>
+            <h2>タイムライン</h2>
+            <form method="post" action="{% url 'timeline' %}" class="post-form">
+                {% csrf_token %}
+                <input type="hidden" name="from" value="home">
+                {{ post_form.body }}
+                <button type="submit">投稿</button>
+            </form>
+
+            {% for post in recent_posts %}
+            <div class="post">
+                <div class="post-head">
+                    <strong>{{ post.author_name }}</strong>
+                    <span class="post-time">{{ post.created_at|date:"m/d H:i" }}</span>
+                </div>
+                <p class="post-body">{{ post.body|truncatechars:80|linebreaksbr }}</p>
+                <div class="post-actions">
+                    <span>♡ {{ post.like_count }}</span>
+                    <a href="{% url 'timeline' %}#post-{{ post.pk }}">返信 {{ post.reply_count }}件を見る</a>
+                </div>
+            </div>
+            {% empty %}
+            <p>まだ投稿はありません。</p>
+            {% endfor %}
+            <p><a href="{% url 'timeline' %}">タイムラインをすべて見る →</a></p>
+        </section>
+
+        {# トーク #}
+        <section>
+            <h2>トーク{% if unread_count %}<span class="badge">{{ unread_count }}</span>{% endif %}</h2>
+            <ul class="talk-list">
+                {% for row in recent_talks %}
+                <li>
+                    <a href="{% url 'talk_room' row.employee.employee_no %}">
+                        <span class="talk-name">{{ row.name }}</span>
+                        {% if row.unread %}<span class="badge">{{ row.unread }}</span>{% endif %}
+                        <span class="talk-last">
+                            {% if row.last_message.is_deleted %}メッセージの送信が取り消されました
+                            {% else %}{{ row.last_message.body|truncatechars:30 }}{% endif %}
+                            <small>{{ row.last_message.created_at|date:"m/d H:i" }}</small>
+                        </span>
+                    </a>
+                </li>
+                {% empty %}
+                <li>まだトークはありません。</li>
+                {% endfor %}
+            </ul>
+            <p><a href="{% url 'talk_list' %}">トークをすべて見る（新しく始める） →</a></p>
+        </section>
+
+    </div>
+    {% endif %}
 {% endblock %}

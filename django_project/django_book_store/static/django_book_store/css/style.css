@@ -19,6 +19,7 @@
     --bubble-mine-text: #111111;
     --bubble-theirs: #ffffff;
     --chat-bg: #8ca8c9;
+    --surface-glass: rgba(255, 255, 255, 0.65);
 }
 
 /* グレー */
@@ -34,6 +35,7 @@
     --accent-hover: #3f434a;
     --bubble-theirs: #f6f6f6;
     --chat-bg: #a9adb3;
+    --surface-glass: rgba(236, 237, 239, 0.65);
 }
 
 /* 黒 */
@@ -52,6 +54,7 @@
     --bubble-mine-text: #ffffff;
     --bubble-theirs: #2e3034;
     --chat-bg: #1a1c20;
+    --surface-glass: rgba(30, 31, 34, 0.65);
 }
 
 /* OS標準：OSがダークモードなら黒と同じ色にする */
@@ -90,6 +93,13 @@ body.has-wallpaper {
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
+}
+
+body.has-wallpaper header,
+body.has-wallpaper main,
+body.has-wallpaper footer {
+    background-color: var(--surface-glass);
+    backdrop-filter: blur(6px);
 }
 
 /* 壁紙があっても文字が読めるように、本文の背景を塗る */
@@ -463,4 +473,21 @@ section li {
 
 .chat-form textarea {
     flex: 1;
+}
+
+/* ============================================================
+   HOME（タイムラインとトークを左右に並べる）
+   ============================================================ */
+.home-grid {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 24px;
+    align-items: start;
+}
+
+/* 画面の幅が狭いときは縦に並べる */
+@media (max-width: 800px) {
+    .home-grid {
+        grid-template-columns: 1fr;
+    }
 }
