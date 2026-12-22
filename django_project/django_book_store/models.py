@@ -370,3 +370,29 @@ class Message(models.Model):
 
     def __str__(self):
         return f'{self.sender.name} → {self.receiver.name}: {self.body[:20]}'
+
+
+# サイドバーのショートカット（従業員ごとの設定。設定データなので物理削除）
+class Shortcut(models.Model):
+    class Kind(models.TextChoices):
+        SCREEN = 'screen', '画面'
+        TALK = 'talk', 'トーク相手'
+        STORE = 'store', '書店'
+        PRODUCT = 'product', '商品書籍'
+        ORDER = 'order', '受注'
+
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='shortcuts')
+    kind = models.CharField('種類', max_length=10, choices=Kind.choices)
+    # 画面ならURLの名前、トーク相手なら従業員番号、書店・商品書籍ならコード、受注なら受注番号
+    target = models.CharField('対象', max_length=50)
+    sort_order = models.PositiveIntegerField('並び順', default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        constraints = [
+            # 同じ従業員が同じものを2回登録できないようにする
+            models.UniqueConstraint(fields=['employee', 'kind', 'target'], name='unique_shortcut'),
+        ]
+
+    def __str__(self):
+        return f'{self.employee} {self.get_kind_display()} {self.target}'

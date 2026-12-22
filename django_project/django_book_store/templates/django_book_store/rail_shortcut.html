@@ -1,0 +1,15 @@
+{% load static %}
+{# サイドバーのショートカット1件（base.html から読み込む） #}
+{% if item.enabled %}
+<a class="rail-item rail-shortcut{% if item.active %} active{% endif %}" href="{{ item.url }}" title="{{ item.title }}">
+{% else %}
+<span class="rail-item rail-shortcut is-disabled" title="{{ item.title }}{% if item.deleted %}（削除済み）{% else %}（権限がありません）{% endif %}">
+{% endif %}
+    <span class="rail-icon" style="--icon: url('{% static item.icon_path %}');"></span>
+    <span class="rail-label">{{ item.label }}</span>
+    {% if item.deleted %}<span class="rail-sub">削除済み</span>{% endif %}
+{% if item.enabled %}
+</a>
+{% else %}
+</span>
+{% endif %}

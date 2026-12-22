@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}
 {{ title }}
@@ -16,6 +17,62 @@
         <button type="submit" name="action" value="setting">保存</button>
     </form>
 
+    {# ===== ショートカット ===== #}
+    <h2 id="shortcuts">ショートカット</h2>
+    <p class="helptext">サイドバーに表示するショートカットです。登録していないときは、標準の表示になります。</p>
+    {% if shortcut_error %}<ul class="errorlist"><li>{{ shortcut_error }}</li></ul>{% endif %}
+
+    <ol class="shortcut-slots">
+        {% for row in shortcut_rows %}
+        <li class="shortcut-slot{% if not row.enabled %} is-disabled{% endif %}">
+            <span class="rail-icon" style="--icon: url('{% static row.icon_path %}');"></span>
+            <span class="slot-label">
+                <span class="slot-section">{{ row.section }}</span>
+                {{ row.title }}
+                {% if row.deleted %}<span class="slot-note">削除済み</span>
+                {% elif not row.enabled %}<span class="slot-note">権限がありません</span>{% endif %}
+            </span>
+            <form method="post" class="slot-actions">
+                {% csrf_token %}
+                <input type="hidden" name="shortcut_id" value="{{ row.id }}">
+                <button type="submit" name="action" value="shortcut_up" class="link-button" title="上へ"
+                        {% if forloop.first %}disabled{% endif %}>↑</button>
+                <button type="submit" name="action" value="shortcut_down" class="link-button" title="下へ"
+                        {% if forloop.last %}disabled{% endif %}>↓</button>
+                <button type="submit" name="action" value="shortcut_delete" class="link-button slot-delete"
+                        onclick="return confirm('このショートカットを削除しますか？');">削除</button>
+            </form>
+        </li>
+        {% empty %}
+        <li class="empty">ショートカットはまだありません。</li>
+        {% endfor %}
+    </ol>
+
+    <details class="shortcut-picker">
+        <summary>＋ スロットを追加</summary>
+        <input type="search" class="shortcut-search" placeholder="機能・書店・商品書籍・受注・相手の名前で検索"
+               data-shortcut-search autocomplete="off">
+        <ul class="shortcut-candidates" data-shortcut-list>
+            {% for item in shortcut_candidates %}
+            <li data-search="{{ item.search_text }}">
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="kind" value="{{ item.kind }}">
+                    <input type="hidden" name="target" value="{{ item.target }}">
+                    <span class="rail-icon" style="--icon: url('{% static item.icon_path %}');"></span>
+                    <span class="slot-label">
+                        <span class="slot-section">{{ item.section }}</span>
+                        {{ item.title }}
+                    </span>
+                    <button type="submit" name="action" value="shortcut_add">追加</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="empty" data-shortcut-empty {% if shortcut_candidates %}hidden{% endif %}>該当する機能はありません。</p>
+    </details>
+
+    {# ===== パスワード ===== #}
     <h2>パスワード</h2>
     {% if password_changed %}<p>パスワードを変更しました。</p>{% endif %}
     <form method="post">

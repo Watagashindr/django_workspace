@@ -1,7 +1,7 @@
 from django.templatetags.static import static
 from django.urls import reverse
 
-from . import services
+from . import services, shortcuts
 
 
 # 今開いている画面が、左のアイコン列のどれに当たるかを決める
@@ -20,7 +20,7 @@ def _nav_section(request):
     return 'menu'
 
 
-# すべての画面のテンプレートに、ログイン中の従業員・壁紙・テーマ・サブカラー・未読件数などを渡す
+# すべての画面のテンプレートに、ログイン中の従業員・壁紙・テーマ・サブカラー・未読件数・ショートカットなどを渡す
 def current_employee(request):
     employee = getattr(request, 'employee', None)
 
@@ -35,6 +35,7 @@ def current_employee(request):
             'can_sns': False,
             'nav_section': '',
             'avatar_initial': '',
+            'shortcuts': [],
         }
 
     setting = services.get_setting(employee)
@@ -46,7 +47,9 @@ def current_employee(request):
     elif setting.wallpaper_preset:
         background_url = static(f'django_book_store/img/wallpapers/{setting.wallpaper_preset}')
 
-    can_sns = employee.has_permission('sns_use')
+    # 権限コードは1回だけ取得して、SNSの判定とショートカットの両方に使う
+    codes = shortcuts.permission_codes(employee)
+    can_sns = 'sns_use' in codes
 
     return {
         'current_employee': employee,
@@ -57,4 +60,5 @@ def current_employee(request):
         'can_sns': can_sns,
         'nav_section': _nav_section(request),
         'avatar_initial': employee.name[:1],
+        'shortcuts': shortcuts.rail_items(request, employee, codes),
     }

@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="{% static 'django_book_store/css/style.css' %}">
     <title>{% block title %}販売管理システム{% endblock %}</title>
+    <script src="{% static 'django_book_store/js/shortcuts.js' %}" defer></script>
 </head>
 <body class="{% if current_employee %}is-member{% else %}is-guest{% endif %}{% if background_url %} has-wallpaper{% endif %}"
       {% if background_url %}style="background-image: url('{{ background_url }}');"{% endif %}>
@@ -43,6 +44,17 @@
             <span>トーク</span>
             {% if unread_count %}<span class="badge rail-badge">{{ unread_count }}</span>{% endif %}
         </a>
+        {% endif %}
+
+        {# ===== ショートカット（アカウント設定で登録した分だけ表示。入りきらないとループする） ===== #}
+        {% if shortcuts %}
+        <div class="rail-shortcuts" data-shortcuts>
+            <div class="rail-shortcuts-track">
+                {% for item in shortcuts %}
+                    {% include "django_book_store/rail_shortcut.html" %}
+                {% endfor %}
+            </div>
+        </div>
         {% endif %}
 
         <div class="rail-bottom">
