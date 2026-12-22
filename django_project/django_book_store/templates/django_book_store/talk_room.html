@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load avatar_tags %}
 
 {% block title %}
 {{ title }}
@@ -34,6 +35,8 @@
             </div>
             {% else %}
             <div class="bubble-row theirs">
+                {# 相手のアイコン（LINE と同じく相手側だけ） #}
+                {% avatar m.sender_id %}
                 {% if m.is_deleted %}
                     <div class="bubble deleted">メッセージの送信が取り消されました</div>
                 {% else %}

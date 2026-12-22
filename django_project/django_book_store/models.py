@@ -289,6 +289,15 @@ class AccountSetting(models.Model):
     wallpaper_preset = models.CharField(max_length=100, blank=True)
     # アップロードした壁紙の id（media DB の MediaFile。別のDBなので外部キーにはできない）
     wallpaper_file_id = models.IntegerField(null=True, blank=True, editable=False)
+    # アイコン：用意したアイコンのファイル名（img/avatars/ の中）。空なら名前の頭文字
+    avatar_preset = models.CharField('用意したアイコン', max_length=100, blank=True, default='')
+    # アップロードしたアイコン画像（別DB media の MediaFile の id。壁紙と同じく別DBなので外部キーにしない）
+    avatar_file_id = models.IntegerField('アップロードしたアイコン', null=True, blank=True)
+    # 切り取る位置（画像の左上を 0、右下を 100 とした %）と拡大率（%、100 = 等倍）
+    avatar_x = models.PositiveSmallIntegerField('表示位置（横）', default=50)
+    avatar_y = models.PositiveSmallIntegerField('表示位置（縦）', default=50)
+    avatar_zoom = models.PositiveSmallIntegerField('拡大率', default=100)
+    
 
     # SNSで表示する名前
     def get_display_name(self):

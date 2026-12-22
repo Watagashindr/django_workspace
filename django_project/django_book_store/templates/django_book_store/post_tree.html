@@ -1,10 +1,13 @@
 {# 投稿の一覧を表示し、返信があれば自分自身を読み込んで1段下げて表示する（再帰） #}
+{# include されたテンプレートでも、タグは自分で読み込む必要がある #}
+{% load avatar_tags %}
 {% for post in posts %}
 <div class="post" id="post-{{ post.pk }}">
     {% if post.is_deleted %}
         <p class="post-deleted">この投稿は削除されました</p>
     {% else %}
         <div class="post-head">
+            {% avatar post.author_id "sm" %}
             <strong>{{ post.author_name }}</strong>
             <span class="post-time">
                 {{ post.created_at|date:"Y-m-d H:i" }}{% if post.edited_at %}（編集済み）{% endif %}

@@ -1,0 +1,9 @@
+{# アイコン1つ分（avatar_tags の {% avatar %} から使う）。画像がなければ名前の頭文字を表示する #}
+{% if av %}
+<span class="avatar avatar-{{ size }}" title="{{ av.name }}">
+    {% if av.url %}
+    <img src="{{ av.url }}" alt="" loading="lazy"
+         style="object-position: {{ av.x }}% {{ av.y }}%; transform-origin: {{ av.x }}% {{ av.y }}%; transform: scale({{ av.scale }});">
+    {% else %}{{ av.initial }}{% endif %}
+</span>
+{% endif %}

@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-{% load static %}
+{% load static avatar_tags %}
 <html lang="ja" data-theme="{{ theme }}" data-accent="{{ accent }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="{% static 'django_book_store/css/style.css' %}">
+    <link rel="icon" href="{{ favicon_url }}">
     <title>{% block title %}販売管理システム{% endblock %}</title>
     <script src="{% static 'django_book_store/js/shortcuts.js' %}" defer></script>
+    <script src="{% static 'django_book_store/js/avatar_editor.js' %}" defer></script>
 </head>
 <body class="{% if current_employee %}is-member{% else %}is-guest{% endif %}{% if background_url %} has-wallpaper{% endif %}"
       {% if background_url %}style="background-image: url('{{ background_url }}');"{% endif %}>
@@ -15,12 +17,12 @@
     {# ===== 上部のタイトルバー ===== #}
     <header class="titlebar">
         <a class="titlebar-brand" href="{% url 'home' %}">
-            <span class="brand-mark">書</span>
+            {% include "django_book_store/app_icon.html" with large=False %}
             <span class="brand-name">販売管理システム</span>
         </a>
         <a class="titlebar-user" href="{% url 'account_settings' %}" title="アカウント設定">
             <span class="titlebar-username">{{ current_employee.name }}</span>
-            <span class="avatar">{{ avatar_initial }}</span>
+            {% avatar current_employee 'sm' %}
         </a>
     </header>
 
@@ -74,7 +76,7 @@
     <main class="content">
         {% if not current_employee %}
         <div class="guest-brand">
-            <span class="brand-mark brand-mark-large">書</span>
+            {% include "django_book_store/app_icon.html" with large=True %}
             <span class="brand-name">販売管理システム</span>
         </div>
         {% endif %}

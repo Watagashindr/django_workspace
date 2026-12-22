@@ -1,7 +1,43 @@
+from urllib.parse import quote
+
+from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.urls import reverse
 
 from . import services, shortcuts
+
+
+# アプリアイコン（全員共通。画面からは変更できず、ファイルを置き換えて変える）
+APP_ICON = 'django_book_store/img/app/app_icon.jpg'
+
+# サブカラーの色（style.css の [data-accent] と同じ値。ファビコンは CSS の変数を使えないため）
+ACCENT_HEX = {
+    'purple': '#5b5fc7', 'blue': '#0078d4', 'teal': '#038387',
+    'green': '#107c10', 'yellow': '#986f0b', 'orange': '#ca5010',
+    'red': '#d13438', 'pink': '#c239b3', 'gray': '#69797e',
+}
+
+
+# アプリアイコンの画像があればそのURL、なければ空
+def _app_icon_url():
+    return static(APP_ICON) if finders.find(APP_ICON) else ''
+
+
+# 画像がないときのファビコン（サブカラーの角丸に「S」）を、その場で SVG として作る
+def _fallback_favicon(accent):
+    color = ACCENT_HEX.get(accent, ACCENT_HEX['purple'])
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        f'<rect width="64" height="64" rx="14" fill="{color}"/>'
+        '<text x="32" y="46" font-family="Segoe UI,Arial,sans-serif" font-size="40" '
+        'font-weight="700" fill="#fff" text-anchor="middle">S</text></svg>'
+    )
+    return 'data:image/svg+xml,' + quote(svg)
+
+
+def _app_icon(accent):
+    url = _app_icon_url()
+    return {'app_icon_url': url, 'favicon_url': url or _fallback_favicon(accent)}
 
 
 # 今開いている画面が、左のアイコン列のどれに当たるかを決める
@@ -36,6 +72,7 @@ def current_employee(request):
             'nav_section': '',
             'avatar_initial': '',
             'shortcuts': [],
+            **_app_icon('purple'),
         }
 
     setting = services.get_setting(employee)
@@ -61,4 +98,5 @@ def current_employee(request):
         'nav_section': _nav_section(request),
         'avatar_initial': employee.name[:1],
         'shortcuts': shortcuts.rail_items(request, employee, codes),
+        **_app_icon(setting.accent_color),
     }

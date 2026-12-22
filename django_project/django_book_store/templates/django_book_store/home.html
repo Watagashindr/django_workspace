@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load avatar_tags %}
 
 {% block title %}
 {{ title }}
@@ -8,10 +9,7 @@
     <p>{{ current_employee.name }} さん、お疲れさまです。</p>
 
     <h2>業務</h2>
-
-    <ul class="quick-links"></ul>
-    
-    <ul>
+    <ul class="quick-links">
         <li>
             {% if can_order %}<a href="{% url 'order_entry' %}">受注登録</a>
             {% else %}<span class="disabled">受注登録</span>{% endif %}
@@ -42,6 +40,7 @@
             {% for post in recent_posts %}
             <div class="post">
                 <div class="post-head">
+                    {% avatar post.author_id "sm" %}
                     <strong>{{ post.author_name }}</strong>
                     <span class="post-time">{{ post.created_at|date:"m/d H:i" }}</span>
                 </div>
@@ -52,7 +51,7 @@
                 </div>
             </div>
             {% empty %}
-            <p>まだ投稿はありません。</p>
+            <p class="empty">まだ投稿はありません。</p>
             {% endfor %}
             <p><a href="{% url 'timeline' %}">タイムラインをすべて見る →</a></p>
         </section>
@@ -64,6 +63,7 @@
                 {% for row in recent_talks %}
                 <li>
                     <a href="{% url 'talk_room' row.employee.employee_no %}">
+                        {% avatar row.employee %}
                         <span class="talk-name">{{ row.name }}</span>
                         {% if row.unread %}<span class="badge">{{ row.unread }}</span>{% endif %}
                         <span class="talk-last">
@@ -74,7 +74,7 @@
                     </a>
                 </li>
                 {% empty %}
-                <li>まだトークはありません。</li>
+                <li class="empty">まだトークはありません。</li>
                 {% endfor %}
             </ul>
             <p><a href="{% url 'talk_list' %}">トークをすべて見る（新しく始める） →</a></p>

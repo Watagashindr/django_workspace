@@ -1,0 +1,6 @@
+{# アプリアイコン。画像（img/app/app_icon.png）がなければ、サブカラーの角丸に「S」で代わりに表示する #}
+{% if app_icon_url %}
+<img class="brand-mark brand-mark-image{% if large %} brand-mark-large{% endif %}" src="{{ app_icon_url }}" alt="">
+{% else %}
+<span class="brand-mark{% if large %} brand-mark-large{% endif %}">S</span>
+{% endif %}

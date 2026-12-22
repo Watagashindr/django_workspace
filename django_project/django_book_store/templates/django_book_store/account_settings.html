@@ -1,11 +1,65 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static avatar_tags %}
 
 {% block title %}
 {{ title }}
 {% endblock %}
 
 {% block content %}
+    {# ===== アイコン ===== #}
+    <h2 id="avatar">アイコン</h2>
+    <form method="post" enctype="multipart/form-data" class="avatar-editor" data-avatar-editor
+          data-upload-url="{% if avatar_has_upload %}{{ avatar_now.url }}{% endif %}"
+          data-initial="{{ avatar_now.initial }}">
+        {% csrf_token %}
+        {{ avatar_form.non_field_errors }}
+
+        <div class="avatar-editor-main">
+            {# プレビュー：ドラッグで位置、スライダーで拡大率を決める #}
+            <div class="avatar-preview-area">
+                <div class="avatar avatar-xl avatar-preview" data-avatar-preview>
+                    <img alt="" data-avatar-img {% if not avatar_now.url %}hidden{% else %}src="{{ avatar_now.url }}"{% endif %}>
+                    <span data-avatar-initial {% if avatar_now.url %}hidden{% endif %}>{{ avatar_now.initial }}</span>
+                </div>
+                <label class="avatar-zoom">
+                    拡大
+                    <input type="range" min="100" max="400" step="5" value="{{ avatar_form.avatar_zoom.value }}" data-avatar-zoom>
+                </label>
+                <p class="helptext">画像をドラッグして、表示する部分を決めます。</p>
+                <button type="button" class="link-button" data-avatar-reset>位置をリセット</button>
+            </div>
+
+            <div class="avatar-editor-fields">
+                <p class="field-title">用意したアイコン</p>
+                <div class="avatar-presets">
+                    <label class="avatar-choice">
+                        <input type="radio" name="preset" value="" {% if not avatar_form.preset.value %}checked{% endif %}>
+                        <span class="avatar avatar-md">{{ avatar_now.initial }}</span>
+                    </label>
+                    {% for name, url in avatar_presets %}
+                    <label class="avatar-choice" title="{{ name }}">
+                        <input type="radio" name="preset" value="{{ name }}" data-url="{{ url }}"
+                               {% if avatar_form.preset.value == name %}checked{% endif %}>
+                        <span class="avatar avatar-md"><img src="{{ url }}" alt=""></span>
+                    </label>
+                    {% endfor %}
+                </div>
+
+                <p class="field-title">{{ avatar_form.upload.label }}</p>
+                {{ avatar_form.upload.errors }}
+                <input type="file" name="upload" accept="image/png,image/jpeg,image/gif,image/webp" data-avatar-file>
+                {% if avatar_has_upload %}
+                <p class="helptext">アップロードした画像を使用中です（用意したアイコンより優先されます）。</p>
+                <label><input type="checkbox" name="remove_upload" data-avatar-remove> {{ avatar_form.remove_upload.label }}</label>
+                {% endif %}
+
+                {{ avatar_form.avatar_x }}{{ avatar_form.avatar_y }}{{ avatar_form.avatar_zoom }}
+                {{ avatar_form.avatar_x.errors }}{{ avatar_form.avatar_y.errors }}{{ avatar_form.avatar_zoom.errors }}
+            </div>
+        </div>
+        <button type="submit" name="action" value="avatar">アイコンを保存</button>
+    </form>
+
     <h2>プロフィール・表示</h2>
     {# ファイルを送るフォームには enctype="multipart/form-data" が必要 #}
     <form method="post" enctype="multipart/form-data">

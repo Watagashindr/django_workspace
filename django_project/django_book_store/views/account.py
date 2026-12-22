@@ -1,7 +1,7 @@
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from .. import services, shortcuts
+from .. import avatars, services, shortcuts
 from ..decorators import login_required
 from ..forms import AccountSettingForm, PasswordChangeForm
 
@@ -17,6 +17,7 @@ def account_settings(request):
     codes = shortcuts.permission_codes(employee)
     form = AccountSettingForm(instance=setting)
     password_form = PasswordChangeForm()
+    avatar_form = avatars.AvatarForm(initial=avatars.initial_data(setting))
     shortcut_error = ''
 
     if request.method == 'POST':
@@ -36,6 +37,16 @@ def account_settings(request):
                     return redirect('account_settings')
                 except services.ServiceError as e:
                     form.add_error('upload', str(e))
+
+        # アイコン（用意したアイコン・アップロード画像・切り取る位置）
+        elif action == 'avatar':
+            avatar_form = avatars.AvatarForm(request.POST, request.FILES)
+            if avatar_form.is_valid():
+                try:
+                    avatars.save_avatar(setting, avatar_form.cleaned_data)
+                    return redirect(reverse('account_settings') + '#avatar')
+                except services.ServiceError as e:
+                    avatar_form.add_error('upload', str(e))
 
         # パスワード
         elif action == 'password':
@@ -74,6 +85,10 @@ def account_settings(request):
         'title': 'アカウント設定',
         'form': form,
         'password_form': password_form,
+        'avatar_form': avatar_form,
+        'avatar_now': avatars.avatar_info(employee, setting),
+        'avatar_has_upload': setting.avatar_file_id is not None,
+        'avatar_presets': [(name, avatars.preset_url(name)) for name in avatars.preset_names()],
         'has_upload': setting.wallpaper_file_id is not None,
         'password_changed': request.GET.get('password') == 'changed',
         'shortcut_rows': shortcuts.describe_all(employee, codes),
